@@ -21,9 +21,12 @@
         </intent>
     </queries>
 
+    <!-- allowBackup=false: the DataStore holds the remote-config URL key and
+         the taught-button definitions; an ADB backup/restore could otherwise
+         extract or inject them on a debug-enabled device. -->
     <application
         android:name=".SkipperApp"
-        android:allowBackup="true"
+        android:allowBackup="false"
         android:icon="@drawable/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="true"

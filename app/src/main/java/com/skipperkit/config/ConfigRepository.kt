@@ -56,7 +56,7 @@ object ConfigRepository {
     }
 
     private fun recompute() {
-        val base = overlayRemote(DefaultConfigs.ALL, remoteOverride)
+        val base = overlayRemote(DefaultConfigs.ALL, remoteOverride, taughtPackages)
         val withTaught = base + taughtPackages
             .filter { pkg -> base.none { it.packageName == pkg } }
             .map { stubConfig(it) }
@@ -98,12 +98,26 @@ object ConfigRepository {
         autoNextEnabled = false,
     )
 
-    private fun overlayRemote(bundled: List<AppConfig>, remote: List<AppConfig>): List<AppConfig> {
+    /**
+     * Remote entries may override the bundled apps, and additionally apply to
+     * packages the user has explicitly taught (that's how community-contributed
+     * configs reach taught apps). Entries for any other package are dropped —
+     * they were always inert (never in the event filter), and a compromised
+     * config host must not be able to pre-stage configs for apps the user
+     * never chose to automate.
+     */
+    private fun overlayRemote(
+        bundled: List<AppConfig>,
+        remote: List<AppConfig>,
+        taught: List<String>,
+    ): List<AppConfig> {
         if (remote.isEmpty()) return bundled
         val remoteByPkg = remote.associateBy { it.packageName }
         val ordered = bundled.map { remoteByPkg[it.packageName] ?: it }
-        val extras = remote.filter { r -> bundled.none { it.packageName == r.packageName } }
-        return ordered + extras
+        val taughtExtras = remote.filter { r ->
+            r.packageName in taught && bundled.none { it.packageName == r.packageName }
+        }
+        return ordered + taughtExtras
     }
 
     private fun applyDiscovered(base: List<AppConfig>, entries: List<DiscoveredEntry>): List<AppConfig> {
