@@ -16,12 +16,7 @@ class CustomButtonTest {
     private fun config(buttons: List<CustomButton>) = AppConfig(
         packageName = "com.example.app",
         locale = "en",
-        skipIntroViewIds = listOf("a/intro"),
-        skipIntroLabels = emptyList(),
-        skipRecapViewIds = emptyList(),
-        skipRecapLabels = emptyList(),
-        nextEpisodeViewIds = emptyList(),
-        nextEpisodeLabels = emptyList(),
+        matchers = mapOf(SkipTarget.SKIP_INTRO to MatchSpec(viewIds = listOf("a/intro"))),
         enabled = true,
         autoNextEnabled = false,
         customButtons = buttons,

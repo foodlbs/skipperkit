@@ -32,8 +32,8 @@ class RemoteConfigParserTest {
         assertEquals(1, configs.size)
         val c = configs.first()
         assertEquals("com.netflix.mediaclient", c.packageName)
-        assertEquals(listOf("skipCreditsButtonTestTag"), c.skipIntroViewIds)
-        assertEquals(listOf("Next Episode"), c.nextEpisodeLabels)
+        assertEquals(listOf("skipCreditsButtonTestTag"), c.spec(SkipTarget.SKIP_INTRO).viewIds)
+        assertEquals(listOf("Next Episode"), c.spec(SkipTarget.NEXT_EPISODE).labels)
         assertTrue(c.enabled)
     }
 
@@ -42,7 +42,7 @@ class RemoteConfigParserTest {
         val json = """{ "apps": [ { "packageName": "com.x.y" } ] }"""
         val c = RemoteConfigParser.parse(json).single()
         assertEquals("en", c.locale)
-        assertTrue(c.skipIntroViewIds.isEmpty())
+        assertTrue(c.spec(SkipTarget.SKIP_INTRO).isEmpty)
         assertTrue(c.enabled)          // defaults true
         assertEquals(false, c.autoNextEnabled) // defaults false
     }
@@ -187,7 +187,7 @@ class RemoteConfigParserTest {
         """.trimIndent()
         val c = RemoteConfigParser.parse(json).single()
         assertTrue(c.customButtons.isEmpty())
-        assertEquals(listOf("intro_btn"), c.skipIntroViewIds)
+        assertEquals(listOf("intro_btn"), c.spec(SkipTarget.SKIP_INTRO).viewIds)
     }
 
     @Test

@@ -37,7 +37,7 @@ object DiscoveryEngine {
                 ?: node.contentDescription?.trim().takeUnless { it.isNullOrEmpty() })
                 ?: return@walk
             val lower = text.lowercase()
-            if (DENY.any { lower.contains(it) }) return@walk
+            if (PRICE.containsMatchIn(lower) || DENY.any { lower.contains(it) }) return@walk
             val target = classify(lower) ?: return@walk
             // A next-episode control is only surfaced when it's the end-of-episode
             // card — never the always-present control-bar next button.
@@ -81,6 +81,9 @@ object DiscoveryEngine {
     }
 
     private val NEXT_SIGNALS = listOf("next episode", "next ep", "play next", "up next", "next up")
+
+    /** A price in the text is the strongest purchase signal of all. */
+    private val PRICE = Regex("""[$€£¥]\s?\d""")
 
     /**
      * Ad / purchase / subscription action phrases. Phrase-level (never bare

@@ -58,50 +58,10 @@ data class AppConfig(
     val customButtons: List<CustomButton> = emptyList(),
 ) {
 
-    /** Wire-shaped constructor mirroring the config JSON schema field names. */
-    constructor(
-        packageName: String,
-        locale: String,
-        skipIntroViewIds: List<String>,
-        skipIntroLabels: List<String>,
-        skipRecapViewIds: List<String>,
-        skipRecapLabels: List<String>,
-        nextEpisodeViewIds: List<String>,
-        nextEpisodeLabels: List<String>,
-        enabled: Boolean,
-        autoNextEnabled: Boolean,
-        skipIntroLabelPrefixes: List<String> = emptyList(),
-        skipRecapLabelPrefixes: List<String> = emptyList(),
-        nextEpisodeLabelPrefixes: List<String> = emptyList(),
-        customButtons: List<CustomButton> = emptyList(),
-    ) : this(
-        packageName = packageName,
-        locale = locale,
-        matchers = mapOf(
-            SkipTarget.SKIP_INTRO to MatchSpec(skipIntroViewIds, skipIntroLabels, skipIntroLabelPrefixes),
-            SkipTarget.SKIP_RECAP to MatchSpec(skipRecapViewIds, skipRecapLabels, skipRecapLabelPrefixes),
-            SkipTarget.NEXT_EPISODE to MatchSpec(nextEpisodeViewIds, nextEpisodeLabels, nextEpisodeLabelPrefixes),
-        ),
-        enabled = enabled,
-        autoNextEnabled = autoNextEnabled,
-        customButtons = customButtons,
-    )
-
     fun spec(target: SkipTarget): MatchSpec = matchers[target] ?: EMPTY_SPEC
 
     /** Whether this config has any identifier for [target]. */
     fun supports(target: SkipTarget): Boolean = !spec(target).isEmpty
-
-    // Derived views of [matchers] under the wire-format field names.
-    val skipIntroViewIds: List<String> get() = spec(SkipTarget.SKIP_INTRO).viewIds
-    val skipIntroLabels: List<String> get() = spec(SkipTarget.SKIP_INTRO).labels
-    val skipIntroLabelPrefixes: List<String> get() = spec(SkipTarget.SKIP_INTRO).labelPrefixes
-    val skipRecapViewIds: List<String> get() = spec(SkipTarget.SKIP_RECAP).viewIds
-    val skipRecapLabels: List<String> get() = spec(SkipTarget.SKIP_RECAP).labels
-    val skipRecapLabelPrefixes: List<String> get() = spec(SkipTarget.SKIP_RECAP).labelPrefixes
-    val nextEpisodeViewIds: List<String> get() = spec(SkipTarget.NEXT_EPISODE).viewIds
-    val nextEpisodeLabels: List<String> get() = spec(SkipTarget.NEXT_EPISODE).labels
-    val nextEpisodeLabelPrefixes: List<String> get() = spec(SkipTarget.NEXT_EPISODE).labelPrefixes
 
     /**
      * Search order: skip buttons first, then next-episode (only when auto-next

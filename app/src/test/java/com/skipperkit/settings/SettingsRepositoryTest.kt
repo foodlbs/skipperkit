@@ -1,5 +1,6 @@
 package com.skipperkit.settings
 
+import com.skipperkit.config.SkipTarget
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -32,8 +33,8 @@ class SettingsRepositoryTest {
     fun `defaults enable skip features for netflix`() {
         val config = SettingsRepository.configFor(netflix)!!
         assertTrue(config.enabled)
-        assertTrue(config.skipIntroViewIds.isNotEmpty())
-        assertTrue(config.skipRecapViewIds.isNotEmpty())
+        assertTrue(config.spec(SkipTarget.SKIP_INTRO).viewIds.isNotEmpty())
+        assertTrue(config.spec(SkipTarget.SKIP_RECAP).viewIds.isNotEmpty())
     }
 
     @Test
@@ -46,10 +47,9 @@ class SettingsRepositoryTest {
     fun `disabling skip intro empties its matchers`() {
         SettingsRepository.setFeature(netflix, "skipIntro", false)
         val config = SettingsRepository.configFor(netflix)!!
-        assertTrue(config.skipIntroViewIds.isEmpty())
-        assertTrue(config.skipIntroLabels.isEmpty())
+        assertTrue(config.spec(SkipTarget.SKIP_INTRO).isEmpty)
         // Skip recap is untouched.
-        assertTrue(config.skipRecapViewIds.isNotEmpty())
+        assertTrue(config.spec(SkipTarget.SKIP_RECAP).viewIds.isNotEmpty())
     }
 
     @Test

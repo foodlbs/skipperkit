@@ -19,12 +19,20 @@ class SkipEngineTest {
     ) = AppConfig(
         packageName = pkg,
         locale = "en",
-        skipIntroViewIds = listOf("skipCreditsButtonTestTag"),
-        skipIntroLabels = listOf("SKIP INTRO"),
-        skipRecapViewIds = listOf("skipCreditsButtonTestTag"),
-        skipRecapLabels = listOf("SKIP RECAP"),
-        nextEpisodeViewIds = listOf("NextEpisodeButtonTestTag"),
-        nextEpisodeLabels = listOf("Next Episode"),
+        matchers = mapOf(
+            SkipTarget.SKIP_INTRO to MatchSpec(
+                viewIds = listOf("skipCreditsButtonTestTag"),
+                labels = listOf("SKIP INTRO"),
+            ),
+            SkipTarget.SKIP_RECAP to MatchSpec(
+                viewIds = listOf("skipCreditsButtonTestTag"),
+                labels = listOf("SKIP RECAP"),
+            ),
+            SkipTarget.NEXT_EPISODE to MatchSpec(
+                viewIds = listOf("NextEpisodeButtonTestTag"),
+                labels = listOf("Next Episode"),
+            ),
+        ),
         enabled = enabled,
         autoNextEnabled = autoNext,
     )

@@ -80,6 +80,17 @@ class DiscoveryEngineTest {
     }
 
     @Test
+    fun `rejects anything carrying a price`() {
+        val root = FakeNode(
+            children = listOf(
+                FakeNode(text = "Rent \$2.99 to watch the next episode", isClickable = true),
+                FakeNode(text = "Next episode — £1.99", isClickable = true),
+            ),
+        )
+        assertTrue(DiscoveryEngine.discover(root).isEmpty())
+    }
+
+    @Test
     fun `rejects purchase CTAs phrased around next episode`() {
         val root = FakeNode(
             children = listOf(

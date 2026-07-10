@@ -51,7 +51,7 @@ class DiscoveryRepositoryTest {
         val entry = DiscoveredEntry(netflix, SkipTarget.NEXT_EPISODE, viewId = null, label = "Next Episode")
         DiscoveryRepository.propose(entry)
         DiscoveryRepository.approve(entry.key)
-        assertTrue(ConfigRepository.forPackage(netflix)!!.nextEpisodeLabels.contains("Next Episode"))
+        assertTrue(ConfigRepository.forPackage(netflix)!!.spec(SkipTarget.NEXT_EPISODE).labels.contains("Next Episode"))
     }
 
     @Test
@@ -65,7 +65,7 @@ class DiscoveryRepositoryTest {
 
         assertTrue(DiscoveryRepository.pending.value.isEmpty())
         assertTrue(
-            ConfigRepository.forPackage(netflix)!!.skipIntroViewIds
+            ConfigRepository.forPackage(netflix)!!.spec(SkipTarget.SKIP_INTRO).viewIds
                 .contains("com.netflix.mediaclient:id/newSkip"),
         )
         assertEquals(1, persisted?.size)
@@ -90,7 +90,7 @@ class DiscoveryRepositoryTest {
             ),
             dismissed = emptySet(),
         )
-        assertTrue(ConfigRepository.forPackage(netflix)!!.skipRecapLabels.contains("Skip the recap"))
+        assertTrue(ConfigRepository.forPackage(netflix)!!.spec(SkipTarget.SKIP_RECAP).labels.contains("Skip the recap"))
     }
 
     @Test
@@ -113,7 +113,7 @@ class DiscoveryRepositoryTest {
         DiscoveryRepository.addApproved(listOf(entry))
 
         assertEquals(listOf(entry), DiscoveryRepository.approvedForPackage(pkg))
-        assertTrue(ConfigRepository.forPackage(pkg)!!.skipIntroViewIds.contains("$pkg:id/skip"))
+        assertTrue(ConfigRepository.forPackage(pkg)!!.spec(SkipTarget.SKIP_INTRO).viewIds.contains("$pkg:id/skip"))
         assertEquals(1, persisted?.size)
     }
 
