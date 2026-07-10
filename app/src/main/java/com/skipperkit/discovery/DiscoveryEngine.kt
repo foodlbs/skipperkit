@@ -63,7 +63,10 @@ object DiscoveryEngine {
         lower.contains("skip recap") || (lower.contains("recap") && lower.contains("skip")) ->
             SkipTarget.SKIP_RECAP
         NEXT_SIGNALS.any { lower.contains(it) } -> SkipTarget.NEXT_EPISODE
-        lower.contains("skip credits") || lower.contains("skip") && lower.contains("intro") ->
+        // "Skip credits" is the same control as skip-intro on Netflix. The
+        // non-adjacent pair catches phrasings like "Skip the intro", mirroring
+        // the recap arm above.
+        lower.contains("skip credits") || (lower.contains("skip") && lower.contains("intro")) ->
             SkipTarget.SKIP_INTRO
         else -> null
     }
@@ -80,13 +83,16 @@ object DiscoveryEngine {
     private val NEXT_SIGNALS = listOf("next episode", "next ep", "play next", "up next", "next up")
 
     /**
-     * Ad / purchase / subscription action phrases. Phrase-level (not bare words)
-     * so dynamic titles like "Next up: Free Guy" aren't wrongly rejected — only an
-     * actual "ad free" / "free trial" action is.
+     * Ad / purchase / subscription action phrases. Phrase-level (never bare
+     * words) so dynamic titles like "Next up: Free Guy" or "Next up: Rent-A-Pal"
+     * aren't wrongly rejected — only actual purchase/upsell actions are.
      */
     private val DENY = listOf(
         "skip ad", "skip ads", "ad free", "ad-free", "go ad", "watch ad",
-        "subscribe", "free trial", "sign up", "sign in", "buy", "rent",
-        "purchase", "upgrade", "go premium", "get premium",
+        "subscribe", "free trial", "sign up", "sign in",
+        "buy now", "rent now", "or buy", "buy or", "rent or", "or rent",
+        "buy episode", "rent episode", "buy season", "rent season",
+        "buy hd", "rent hd", "buy sd", "rent sd", "buy uhd", "rent uhd",
+        "purchase", "upgrade to", "upgrade now", "go premium", "get premium",
     )
 }
