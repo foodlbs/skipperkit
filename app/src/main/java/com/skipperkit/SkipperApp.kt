@@ -3,6 +3,7 @@ package com.skipperkit
 import android.app.Application
 import android.util.Log
 import com.skipperkit.config.ConfigRepository
+import com.skipperkit.config.ConfigSignature
 import com.skipperkit.config.DefaultConfigs
 import com.skipperkit.config.RemoteConfigParser
 import com.skipperkit.config.RemoteConfigSync
@@ -107,16 +108,27 @@ class SkipperApp : Application() {
                     ?.let { ConfigRepository.applyRemote(it) }
             }
 
-            // 7. Fetch fresh; cache + apply only on a clean parse.
+            // 7. Fetch fresh; verify its detached signature, then cache + apply
+            //    only on a clean parse. A missing or invalid signature is
+            //    non-fatal: the cached/bundled config stays in effect.
             val url = runCatching { store.remoteConfigUrl() }.getOrNull()
             if (url != null) {
-                RemoteConfigSync.fetch(url)?.let { fresh ->
-                    val parsed = runCatching { RemoteConfigParser.parse(fresh) }.getOrNull()
-                    if (!parsed.isNullOrEmpty()) {
-                        ConfigRepository.applyRemote(parsed)
-                        runCatching { store.saveRemoteConfigJson(fresh) }
-                            .onFailure { Log.w(TAG, "Failed to cache remote config", it) }
-                        Log.i(TAG, "Applied remote config (${parsed.size} apps)")
+                val fresh = RemoteConfigSync.fetch(url)
+                val sig = if (fresh != null) RemoteConfigSync.fetch("$url.sig") else null
+                when {
+                    fresh == null -> Unit
+                    sig == null ->
+                        Log.w(TAG, "Remote config signature missing; ignoring update")
+                    !ConfigSignature.verify(fresh.toByteArray(Charsets.UTF_8), sig) ->
+                        Log.w(TAG, "Remote config signature INVALID; ignoring update")
+                    else -> {
+                        val parsed = runCatching { RemoteConfigParser.parse(fresh) }.getOrNull()
+                        if (!parsed.isNullOrEmpty()) {
+                            ConfigRepository.applyRemote(parsed)
+                            runCatching { store.saveRemoteConfigJson(fresh) }
+                                .onFailure { Log.w(TAG, "Failed to cache remote config", it) }
+                            Log.i(TAG, "Applied signed remote config (${parsed.size} apps)")
+                        }
                     }
                 }
             }
