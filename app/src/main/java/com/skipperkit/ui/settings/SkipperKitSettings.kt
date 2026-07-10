@@ -1,5 +1,7 @@
 package com.skipperkit.ui.settings
 
+import com.skipperkit.config.RISKY_BUTTON_REGEX
+import com.skipperkit.settings.AppFeature
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -140,13 +142,6 @@ data class SettingsUiState(
     val teachCandidates: List<TeachCandidateUi> = emptyList(),
 )
 
-/* Feature keys used by onFeatureToggle. */
-object SkipperFeature {
-    const val SKIP_INTRO = "skipIntro"
-    const val SKIP_RECAP = "skipRecap"
-    const val AUTO_NEXT = "autoNext"
-}
-
 /* ── Semantic colors (success / warning) — M3 ColorScheme has no slots for
  *    these, so we ship them via a CompositionLocal alongside the theme. ──── */
 
@@ -285,7 +280,7 @@ fun SkipperKitSettingsScreen(
     state: SettingsUiState,
     onMasterToggle: (Boolean) -> Unit,
     onAppEnabledToggle: (packageName: String, Boolean) -> Unit,
-    onFeatureToggle: (packageName: String, feature: String, Boolean) -> Unit,
+    onFeatureToggle: (packageName: String, feature: AppFeature, Boolean) -> Unit,
     onOpenAccessibilitySettings: () -> Unit,
     modifier: Modifier = Modifier,
     onApproveSuggestion: (String) -> Unit = {},
@@ -780,7 +775,7 @@ private fun AppCard(
     app: AppUiState,
     masterEnabled: Boolean,
     onAppEnabledToggle: (String, Boolean) -> Unit,
-    onFeatureToggle: (String, String, Boolean) -> Unit,
+    onFeatureToggle: (String, AppFeature, Boolean) -> Unit,
     onRemoveApp: (String) -> Unit = {},
     onExportApp: (String) -> Unit = {},
     onContributeApp: (String) -> Unit = {},
@@ -878,7 +873,7 @@ private fun AppCard(
                         subtitle = "Tap the intro skip button",
                         checked = app.skipIntro,
                         enabled = subActive,
-                        onCheckedChange = { onFeatureToggle(app.packageName, SkipperFeature.SKIP_INTRO, it) },
+                        onCheckedChange = { onFeatureToggle(app.packageName, AppFeature.SKIP_INTRO, it) },
                     )
                 }
                 if (app.skipRecapSupported) {
@@ -887,7 +882,7 @@ private fun AppCard(
                         subtitle = "Tap \"Skip recap\" when shown",
                         checked = app.skipRecap,
                         enabled = subActive,
-                        onCheckedChange = { onFeatureToggle(app.packageName, SkipperFeature.SKIP_RECAP, it) },
+                        onCheckedChange = { onFeatureToggle(app.packageName, AppFeature.SKIP_RECAP, it) },
                     )
                 }
                 if (app.autoNextSupported || app.skipIntroSupported || app.skipRecapSupported) {
@@ -900,7 +895,7 @@ private fun AppCard(
                         },
                         checked = app.autoNext && app.autoNextSupported,
                         enabled = subActive && app.autoNextSupported,
-                        onCheckedChange = { onFeatureToggle(app.packageName, SkipperFeature.AUTO_NEXT, it) },
+                        onCheckedChange = { onFeatureToggle(app.packageName, AppFeature.AUTO_NEXT, it) },
                     )
                 }
                 for (button in app.customButtons) {
@@ -1023,7 +1018,6 @@ private fun CustomButtonRow(
 
 /* ── Teach name dialog with risky-label guardrail ──────────────────────── */
 
-private val RISKY_LABEL = Regex("(?i)\\b(pay|buy|purchase|order|confirm|subscribe|delete|remove|send|transfer|checkout)\\b")
 
 private fun guessKind(text: String?): TeachKind = when {
     text == null -> TeachKind.OTHER
@@ -1046,7 +1040,7 @@ fun TeachNameDialog(
         candidate.text,
         candidate.viewId?.substringAfterLast('/')?.replace('_', ' '),
     ).joinToString(" ")
-    val isRisky = RISKY_LABEL.containsMatchIn(riskySource)
+    val isRisky = RISKY_BUTTON_REGEX.containsMatchIn(riskySource)
     val canConfirm = kind != TeachKind.OTHER || (name.isNotBlank() && (!isRisky || riskChecked))
     AlertDialog(
         onDismissRequest = onDismiss,
