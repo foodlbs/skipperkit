@@ -96,7 +96,7 @@ data class ServiceStatus(
     val healthy: Boolean,           // events seen recently
 )
 
-data class CustomButtonUi(val key: String, val name: String, val enabled: Boolean)
+data class CustomButtonUi(val key: String, val name: String, val enabled: Boolean, val isCurated: Boolean = false)
 
 data class AppUiState(
     val packageName: String,
@@ -995,9 +995,15 @@ private fun CustomButtonRow(
                 .alpha(if (subActive) 1f else 0.45f),
         ) {
             Text(button.name, color = cs.onSurface, fontSize = 15.sp)
-            Text("Custom button", color = cs.onSurfaceVariant, fontSize = 12.5.sp, lineHeight = 16.sp)
+            Text(
+                if (button.isCurated) "Built-in \u2014 off by default" else "Custom button",
+                color = cs.onSurfaceVariant, fontSize = 12.5.sp, lineHeight = 16.sp,
+            )
         }
-        TextButton(onClick = { showConfirm = true }) { Text("Remove") }
+        // Curated (bundled) buttons can't be removed, only toggled.
+        if (!button.isCurated) {
+            TextButton(onClick = { showConfirm = true }) { Text("Remove") }
+        }
         Spacer(Modifier.width(4.dp))
         SkipperSwitch(checked = button.enabled, enabled = subActive, onCheckedChange = onToggle)
     }

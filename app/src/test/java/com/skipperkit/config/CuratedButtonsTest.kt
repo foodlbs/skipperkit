@@ -50,6 +50,17 @@ class CuratedButtonsTest {
         assertEquals(listOf(curated), ConfigRepository.mergeCustomButtons(listOf(curated), emptyList()))
     }
 
+    @Test
+    fun `user override of a curated key stays in curated position`() {
+        val other = CustomButton(key = "other/key", name = "Other", viewIds = listOf("other/key"), labels = emptyList())
+        val merged = ConfigRepository.mergeCustomButtons(
+            bundled = listOf(other, curated),
+            user = listOf(curated.copy(enabled = true)),
+        )
+        assertEquals(listOf("other/key", curated.key), merged.map { it.key })
+        assertTrue(merged[1].enabled)
+    }
+
     // ── wiring into the effective config ────────────────────────────────────
 
     @Test

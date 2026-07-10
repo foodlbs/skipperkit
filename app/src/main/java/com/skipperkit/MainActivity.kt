@@ -208,8 +208,12 @@ private fun SettingsRoute(onOpenAccessibilitySettings: () -> Unit) {
             contributable = isContributable(base.packageName),
             // Merged view: bundled curated buttons (disabled until opted in)
             // plus the user's taught buttons and overrides.
-            customButtons = base.customButtons.map {
-                CustomButtonUi(it.key, it.name, it.enabled)
+            customButtons = run {
+                val curatedKeys = DefaultConfigs.forPackage(base.packageName)
+                    ?.customButtons?.map { it.key }?.toSet() ?: emptySet()
+                base.customButtons.map {
+                    CustomButtonUi(it.key, it.name, it.enabled, isCurated = it.key in curatedKeys)
+                }
             },
         )
     }

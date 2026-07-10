@@ -27,6 +27,13 @@ object CustomButtonsRepository {
     /** Add a button for a package; no-op if a button with the same [CustomButton.key] already exists or the per-app cap is reached. */
     @Synchronized
     fun add(packageName: String, button: CustomButton) {
+        // Teaching a button that matches a curated key is an intentional
+        // enable of the curated button, not a new entry — otherwise the
+        // taught copy would shadow the curated one with enabled=true.
+        if (DefaultConfigs.forPackage(packageName)?.customButtons?.any { it.key == button.key } == true) {
+            setEnabled(packageName, button.key, enabled = true)
+            return
+        }
         val existing = _buttons.value[packageName] ?: emptyList()
         if (existing.any { it.key == button.key }) return
         if (existing.size >= MAX_PER_APP) return
@@ -60,6 +67,7 @@ object CustomButtonsRepository {
         if (idx == -1) {
             val curated = DefaultConfigs.forPackage(packageName)
                 ?.customButtons?.firstOrNull { it.key == key } ?: return
+            if (existing.size >= MAX_PER_APP) return
             _buttons.value = _buttons.value + (packageName to (existing + curated.copy(enabled = enabled)))
             propagate()
             return
