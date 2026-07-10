@@ -126,6 +126,26 @@ class AppConfigTest {
     }
 
     @Test
+    fun `every bundled package has a human display name`() {
+        DefaultConfigs.ALL.forEach { cfg ->
+            val name = DefaultConfigs.displayName(cfg.packageName)
+            assertTrue(cfg.packageName, name != cfg.packageName)
+        }
+        // Unknown packages fall back to the package name itself.
+        assertEquals("com.unknown.app", DefaultConfigs.displayName("com.unknown.app"))
+    }
+
+    @Test
+    fun `accessibility service config XML lists exactly the bundled packages`() {
+        // The XML is the one place the framework forces us to repeat the package
+        // list by hand; this pins the sync the code comments promise.
+        val xml = java.io.File("src/main/res/xml/accessibility_service_config.xml").readText()
+        val declared = Regex("android:packageNames=\"([^\"]+)\"")
+            .find(xml)!!.groupValues[1].split(",").map { it.trim() }.toSet()
+        assertEquals(DefaultConfigs.ALL.map { it.packageName }.toSet(), declared)
+    }
+
+    @Test
     fun `prime never targets the ad upsell button`() {
         val allPrimeViewIds = DefaultConfigs.PRIME.matchers.values.flatMap { it.viewIds }
         assertTrue(allPrimeViewIds.none { it.contains("go_ad_free") })
