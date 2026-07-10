@@ -74,6 +74,17 @@ class SettingsStateMapperTest {
     }
 
     @Test
+    fun `bundled apps are never removable`() {
+        val ui = SettingsStateMapper.appUiStates(
+            baseConfigs = listOf(netflix),
+            userSettings = settings,
+            taughtNames = emptyMap(),
+            contributable = { false },
+        ).single()
+        assertFalse(ui.removable)
+    }
+
+    @Test
     fun `missing toggles fall back to config defaults`() {
         val ui = SettingsStateMapper.appUiStates(
             baseConfigs = listOf(netflix),

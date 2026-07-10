@@ -11,7 +11,7 @@ import com.skipperkit.settings.UserSettings
  * Android types — everything arrives as parameters so the mapping is
  * unit-testable and SettingsRoute stays a thin wiring layer.
  */
-object SettingsStateMapper {
+internal object SettingsStateMapper {
 
     fun appUiStates(
         baseConfigs: List<AppConfig>,

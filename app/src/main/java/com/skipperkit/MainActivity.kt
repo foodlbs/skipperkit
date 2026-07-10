@@ -139,7 +139,7 @@ private fun SettingsRoute(onOpenAccessibilitySettings: () -> Unit) {
         onApproveSuggestion = { key ->
             val pkg = DiscoveryRepository.pending.value.firstOrNull { it.key == key }?.packageName
             DiscoveryRepository.approve(key)
-            contribution.offerPkg = pkg
+            contribution.offerFor(pkg)
         },
         onDismissSuggestion = DiscoveryRepository::dismiss,
         onDiscoveryToggle = SettingsRepository::setDiscoverySuggestions,
@@ -230,7 +230,7 @@ private fun SettingsRoute(onOpenAccessibilitySettings: () -> Unit) {
                                 ),
                             )
                             // Taught a shareable skip button — offer to send it upstream.
-                            contribution.offerPkg = armedPkg
+                            contribution.offerFor(armedPkg)
                         }
                     }
                     TeachModeRepository.disarm()

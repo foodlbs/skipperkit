@@ -28,8 +28,15 @@ import kotlinx.coroutines.withContext
  * offer, and the actual sends. Reads the repositories directly (house
  * convention: single-process object singletons); holds Compose state so the
  * dialogs survive recomposition. Created once per composition via remember.
+ *
+ * Lives beside MainActivity (its only creator) rather than ui/settings —
+ * it binds Context/Toast and repositories, not screen composables.
+ *
+ * Deliberately not unit-tested: orchestration only — the payload logic
+ * lives in ContributionPort and the transport in ContributionSender, both
+ * tested; Toast/Context bind the rest to instrumentation.
  */
-class SettingsContribution(
+internal class SettingsContribution(
     private val context: Context,
     private val scope: CoroutineScope,
     private val store: SettingsStore,
@@ -41,7 +48,15 @@ class SettingsContribution(
 
     /** Package whose post-approval "send to project?" offer is showing. */
     var offerPkg by mutableStateOf<String?>(null)
+        private set
 
+    /** Show (or clear, with null) the "send to project?" offer for a package. */
+    fun offerFor(pkg: String?) {
+        offerPkg = pkg
+    }
+
+    // Only ever touched on Dispatchers.Main (UI callbacks and this scope's
+    // coroutines); withContext(IO) suspends and resumes back on Main.
     private var sendInFlight = false
 
     fun contribute(pkg: String) = request(listOfNotNull(buildPayload(pkg)))
