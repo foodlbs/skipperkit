@@ -71,13 +71,12 @@ object SettingsRepository {
     fun setAppEnabled(packageName: String, enabled: Boolean) =
         update(packageName) { it.copy(enabled = enabled) }
 
-    fun setFeature(packageName: String, feature: String, value: Boolean) =
+    fun setFeature(packageName: String, feature: AppFeature, value: Boolean) =
         update(packageName) { toggles ->
             when (feature) {
-                "skipIntro" -> toggles.copy(skipIntro = value)
-                "skipRecap" -> toggles.copy(skipRecap = value)
-                "autoNext" -> toggles.copy(autoNext = value)
-                else -> toggles
+                AppFeature.SKIP_INTRO -> toggles.copy(skipIntro = value)
+                AppFeature.SKIP_RECAP -> toggles.copy(skipRecap = value)
+                AppFeature.AUTO_NEXT -> toggles.copy(autoNext = value)
             }
         }
 
