@@ -95,6 +95,8 @@ class SkipAccessibilityService : AccessibilityService() {
         val packages = BASELINE_PACKAGES + TaughtAppsRepository.currentPackages()
         scopedPackages = packages
         // Engine state lives on the worker thread; evict debounce entries there.
+        // The handler is non-null for the whole connected lifetime; ?. only skips
+        // in the destroy-race window where eviction no longer matters.
         workerHandler?.post { engine.retainPackages(packages) }
         val info = serviceInfo ?: run { Log.w(TAG, "applyScope: serviceInfo null"); return }
         info.packageNames = packages.toTypedArray()

@@ -80,6 +80,17 @@ class DiscoveryEngineTest {
     }
 
     @Test
+    fun `rejects purchase CTAs phrased around next episode`() {
+        val root = FakeNode(
+            children = listOf(
+                FakeNode(text = "Buy next episode", isClickable = true),
+                FakeNode(text = "Rent next episode in HD", isClickable = true),
+            ),
+        )
+        assertTrue(DiscoveryEngine.discover(root).isEmpty())
+    }
+
+    @Test
     fun `classifies non-adjacent skip-intro phrasing`() {
         val node = FakeNode(text = "Skip the intro", isClickable = true)
         assertEquals(SkipTarget.SKIP_INTRO, DiscoveryEngine.discover(node).single().target)

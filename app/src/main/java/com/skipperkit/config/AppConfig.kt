@@ -31,7 +31,10 @@ data class MatchSpec(
     val isEmpty: Boolean
         get() = viewIds.isEmpty() && labels.isEmpty() && labelPrefixes.isEmpty()
 
-    /** Append a discovered view-id/label, deduplicating; nulls are ignored. */
+    /**
+     * Append a discovered view-id/label, deduplicating; nulls are ignored.
+     * [labelPrefixes] are static config — discovery only ever adds ids and labels.
+     */
     fun appending(viewId: String?, label: String?): MatchSpec = copy(
         viewIds = viewIds.appendIfPresent(viewId),
         labels = labels.appendIfPresent(label),
@@ -116,7 +119,7 @@ data class AppConfig(
     }
 
     private fun MutableList<Matcher>.addSpec(target: SkipTarget) {
-        val s = matchers[target] ?: return
+        val s = matchers[target]?.takeIf { !it.isEmpty } ?: return
         add(Matcher(target, s.viewIds, s.labels, s.labelPrefixes))
     }
 

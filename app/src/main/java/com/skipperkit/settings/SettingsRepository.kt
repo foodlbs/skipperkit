@@ -49,8 +49,8 @@ object SettingsRepository {
         val apps = DefaultConfigs.ALL.associate { cfg ->
             cfg.packageName to AppToggles(
                 enabled = cfg.enabled,
-                skipIntro = cfg.skipIntroViewIds.isNotEmpty() || cfg.skipIntroLabels.isNotEmpty(),
-                skipRecap = cfg.skipRecapViewIds.isNotEmpty() || cfg.skipRecapLabels.isNotEmpty(),
+                skipIntro = cfg.supports(SkipTarget.SKIP_INTRO),
+                skipRecap = cfg.supports(SkipTarget.SKIP_RECAP),
                 autoNext = cfg.autoNextEnabled,
             )
         }

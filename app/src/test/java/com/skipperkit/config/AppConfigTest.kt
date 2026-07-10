@@ -48,6 +48,8 @@ class AppConfigTest {
             enabled = true,
             autoNextEnabled = false,
         )
+        // The wire constructor always emits all three keys; the empties here
+        // mirror that so the equality assertion holds.
         val mapped = AppConfig(
             packageName = "com.x.y",
             locale = "en",
@@ -63,12 +65,12 @@ class AppConfigTest {
     }
 
     @Test
-    fun `a matcher entry with only empty lists never becomes an active matcher hit`() {
-        // Absent entry and empty entry behave identically: nothing to match.
+    fun `an absent or empty matcher entry yields no active matcher`() {
+        // Absent entry and empty entry behave identically: nothing to search for.
         val absent = AppConfig("com.x.y", "en", matchers = emptyMap(), enabled = true, autoNextEnabled = true)
         val empty = absent.copy(matchers = mapOf(SkipTarget.NEXT_EPISODE to MatchSpec()))
         assertTrue(absent.activeMatchers().isEmpty())
-        assertEquals(1, empty.activeMatchers().size) // present but matches nothing (empty lists)
+        assertTrue(empty.activeMatchers().isEmpty())
         assertTrue(!empty.supports(SkipTarget.NEXT_EPISODE))
     }
 

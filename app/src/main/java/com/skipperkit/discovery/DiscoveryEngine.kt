@@ -91,6 +91,7 @@ object DiscoveryEngine {
         "skip ad", "skip ads", "ad free", "ad-free", "go ad", "watch ad",
         "subscribe", "free trial", "sign up", "sign in",
         "buy now", "rent now", "or buy", "buy or", "rent or", "or rent",
+        "buy next", "rent next",
         "buy episode", "rent episode", "buy season", "rent season",
         "buy hd", "rent hd", "buy sd", "rent sd", "buy uhd", "rent uhd",
         "purchase", "upgrade to", "upgrade now", "go premium", "get premium",

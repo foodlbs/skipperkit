@@ -52,7 +52,9 @@ class CustomButtonTest {
 
     @Test
     fun `configs without custom buttons are unchanged`() {
+        // Only SKIP_INTRO has identifiers in this fixture; empty specs (recap)
+        // produce no matcher at all.
         val targets = config(emptyList()).activeMatchers().map { it.target }
-        assertEquals(listOf(SkipTarget.SKIP_INTRO, SkipTarget.SKIP_RECAP), targets)
+        assertEquals(listOf(SkipTarget.SKIP_INTRO), targets)
     }
 }
