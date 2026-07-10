@@ -37,6 +37,18 @@ object DefaultConfigs {
         ),
         enabled = true,
         autoNextEnabled = false,
+        // Curated dismissal, label-only inference (not device-verified — same
+        // discipline as the label-only tier: a wrong label silently never
+        // matches). Ships DISABLED; the user opts in per button.
+        customButtons = listOf(
+            CustomButton(
+                key = "label:continue playing",
+                name = "Dismiss “Still watching?”",
+                viewIds = emptyList(),
+                labels = listOf("Continue Playing", "Yes, I'm still watching"),
+                enabled = false,
+            ),
+        ),
     )
 
     val PRIME = AppConfig(

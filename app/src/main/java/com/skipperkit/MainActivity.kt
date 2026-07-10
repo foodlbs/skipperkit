@@ -120,7 +120,11 @@ private fun SettingsRoute(onOpenAccessibilitySettings: () -> Unit) {
     }.getOrNull()
 
     fun contributableEntries(pkg: String) = DiscoveryRepository.approvedForPackage(pkg)
-    fun contributableCustoms(pkg: String) = (customButtonsMap[pkg] ?: emptyList()).filter { it.enabled }
+    // Bundled curated buttons are already public — never contribute them back.
+    fun contributableCustoms(pkg: String): List<CustomButton> {
+        val curatedKeys = DefaultConfigs.forPackage(pkg)?.customButtons?.map { it.key }?.toSet() ?: emptySet()
+        return (customButtonsMap[pkg] ?: emptyList()).filter { it.enabled && it.key !in curatedKeys }
+    }
     fun isContributable(pkg: String) =
         contributableEntries(pkg).isNotEmpty() || contributableCustoms(pkg).isNotEmpty()
 
@@ -202,8 +206,14 @@ private fun SettingsRoute(onOpenAccessibilitySettings: () -> Unit) {
             skipRecapSupported = skipRecapSupported,
             removable = taughtApps.any { it.packageName == base.packageName },
             contributable = isContributable(base.packageName),
-            customButtons = (customButtonsMap[base.packageName] ?: emptyList()).map {
-                CustomButtonUi(it.key, it.name, it.enabled)
+            // Merged view: bundled curated buttons (disabled until opted in)
+            // plus the user's taught buttons and overrides.
+            customButtons = run {
+                val curatedKeys = DefaultConfigs.forPackage(base.packageName)
+                    ?.customButtons?.map { it.key }?.toSet() ?: emptySet()
+                base.customButtons.map {
+                    CustomButtonUi(it.key, it.name, it.enabled, isCurated = it.key in curatedKeys)
+                }
             },
         )
     }

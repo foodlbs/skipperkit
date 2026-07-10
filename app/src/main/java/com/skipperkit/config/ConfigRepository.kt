@@ -62,8 +62,32 @@ object ConfigRepository {
             .map { stubConfig(it) }
         val withDiscovered = applyDiscovered(withTaught, discovered)
         _configs.value = withDiscovered.map { config ->
-            config.copy(customButtons = customButtons[config.packageName] ?: emptyList())
+            // Bundled curated buttons come from DefaultConfigs, never from the
+            // (possibly remote-overlaid) config — a remote config can NOT
+            // inject custom buttons; only bundled data and the user's own
+            // taught/override buttons ever reach the effective config.
+            val bundled = DefaultConfigs.forPackage(config.packageName)?.customButtons ?: emptyList()
+            config.copy(
+                customButtons = mergeCustomButtons(bundled, customButtons[config.packageName] ?: emptyList()),
+            )
         }
+    }
+
+    /**
+     * Bundled curated buttons ⊕ the user's buttons: a user entry overrides the
+     * curated one with the same key (e.g. flipping enabled); taught extras
+     * append after the curated set.
+     */
+    internal fun mergeCustomButtons(bundled: List<CustomButton>, user: List<CustomButton>): List<CustomButton> {
+        if (bundled.isEmpty()) return user
+        return (bundled.associateBy { it.key } + user.associateBy { it.key }).values.toList()
+    }
+
+    /** Test hook: drop any applied remote override (applyRemote ignores empty input by design). */
+    @Synchronized
+    internal fun clearRemoteForTest() {
+        remoteOverride = emptyList()
+        recompute()
     }
 
     private fun stubConfig(packageName: String): AppConfig = AppConfig(
