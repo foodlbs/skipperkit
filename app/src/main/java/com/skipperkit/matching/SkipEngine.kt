@@ -36,6 +36,11 @@ class SkipEngine(
         data class NeedsGesture(val target: SkipTarget, val point: Point, val customName: String? = null) : Result
     }
 
+    /** Drop debounce state for packages no longer in scope (e.g. removed taught apps). */
+    fun retainPackages(packages: Set<String>) {
+        lastActionUptimeByPackage.keys.retainAll(packages)
+    }
+
     fun onTree(packageName: String, root: NodeView?, config: AppConfig): Result {
         if (root == null || !config.enabled) return Result.Skipped
 

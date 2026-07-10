@@ -79,6 +79,30 @@ class SkipEngineTest {
     }
 
     @Test
+    fun `retainPackages evicts debounce state for removed packages`() {
+        val now = longArrayOf(10_000)
+        val engine = SkipEngine(debounceMs = 1500, clock = fixedClock(now))
+
+        assertTrue(engine.onTree(pkg, skipButton(), config()) is SkipEngine.Result.Clicked)
+
+        // Package removed from scope: its debounce entry must not linger.
+        engine.retainPackages(emptySet())
+        assertTrue(engine.onTree(pkg, skipButton(), config()) is SkipEngine.Result.Clicked)
+    }
+
+    @Test
+    fun `retainPackages keeps debounce state for retained packages`() {
+        val now = longArrayOf(10_000)
+        val engine = SkipEngine(debounceMs = 1500, clock = fixedClock(now))
+
+        assertTrue(engine.onTree(pkg, skipButton(), config()) is SkipEngine.Result.Clicked)
+
+        engine.retainPackages(setOf(pkg))
+        now[0] = 11_000 // still inside the window
+        assertEquals(SkipEngine.Result.Debounced, engine.onTree(pkg, skipButton(), config()))
+    }
+
+    @Test
     fun `disabled config is skipped`() {
         val engine = SkipEngine(clock = { 0L })
         assertEquals(SkipEngine.Result.Skipped, engine.onTree(pkg, skipButton(), config(enabled = false)))
