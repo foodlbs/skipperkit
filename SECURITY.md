@@ -26,7 +26,10 @@ The remote config is only applied when its detached signature verifies against
 the maintainer public key bundled in the app (`config/ConfigSignature.kt` —
 ECDSA P-256 over the exact published bytes, fetched from `<configUrl>.sig`).
 A missing or invalid signature is logged and ignored; the app falls back to
-its cached, then bundled identifiers. The private key is handled like the
+its cached, then bundled identifiers. Note the rollout consequence: builds
+with verification enabled ignore remote updates entirely until a `.sig` is
+published alongside `config.json` — bundled identifiers keep working, so this
+degrades gracefully rather than breaking. The private key is handled like the
 release keystore: a local gitignored file (`config-signing-key.pem`) or a CI
 secret, never committed. Sign a payload with `tools/sign-config.sh`. Forks
 must generate their own keypair and replace `PUBLIC_KEY_B64`.

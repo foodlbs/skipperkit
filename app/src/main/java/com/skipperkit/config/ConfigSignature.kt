@@ -17,6 +17,9 @@ import kotlin.io.encoding.ExperimentalEncodingApi
  *
  * Forks must replace [PUBLIC_KEY_B64] with their own key, the same way they
  * replace `SettingsStore.DEFAULT_REMOTE_CONFIG_URL`.
+ *
+ * P-256/SHA256withECDSA rather than Ed25519: Ed25519 only enters Android's
+ * JCA at API 33, and minSdk is 24.
  */
 @OptIn(ExperimentalEncodingApi::class)
 object ConfigSignature {
@@ -31,20 +34,22 @@ object ConfigSignature {
         signatureB64: String,
         publicKeyB64: String = PUBLIC_KEY_B64,
     ): Boolean = try {
+        // CLI base64 wraps at 76 chars; Kotlin's decoder is strict RFC 4648,
+        // so strip ALL whitespace, not just the ends.
         val key = KeyFactory.getInstance("EC")
-            .generatePublic(X509EncodedKeySpec(Base64.decode(publicKeyB64.trim())))
+            .generatePublic(X509EncodedKeySpec(Base64.decode(publicKeyB64.filterNot(Char::isWhitespace))))
         Signature.getInstance("SHA256withECDSA").run {
             initVerify(key)
             update(payload)
-            verify(Base64.decode(signatureB64.trim()))
+            verify(Base64.decode(signatureB64.filterNot(Char::isWhitespace)))
         }
     } catch (t: Throwable) {
         false
     }
 
     /** Sanity check used by tests to pin that the bundled constant parses. */
-    fun isWellFormedPublicKey(publicKeyB64: String): Boolean = try {
-        KeyFactory.getInstance("EC").generatePublic(X509EncodedKeySpec(Base64.decode(publicKeyB64.trim())))
+    internal fun isWellFormedPublicKey(publicKeyB64: String): Boolean = try {
+        KeyFactory.getInstance("EC").generatePublic(X509EncodedKeySpec(Base64.decode(publicKeyB64.filterNot(Char::isWhitespace))))
         true
     } catch (t: Throwable) {
         false

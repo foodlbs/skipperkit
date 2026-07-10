@@ -10,5 +10,5 @@
 set -eu
 CONFIG="$1"
 KEY="${2:-config-signing-key.pem}"
-openssl dgst -sha256 -sign "$KEY" "$CONFIG" | base64 > "$CONFIG.sig"
+openssl dgst -sha256 -sign "$KEY" "$CONFIG" | openssl base64 -A > "$CONFIG.sig"
 echo "Wrote $CONFIG.sig"

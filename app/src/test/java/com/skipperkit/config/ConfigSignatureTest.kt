@@ -33,6 +33,21 @@ class ConfigSignatureTest {
     }
 
     @Test
+    fun `accepts a 76-char-wrapped signature as CLI base64 produces`() {
+        // openssl/coreutils base64 wraps at 76 chars with newlines; the
+        // decoder must tolerate that (this is how published .sig files look
+        // if signed without -A).
+        val pair = keyPair()
+        val raw = Signature.getInstance("SHA256withECDSA").apply {
+            initSign(pair.private)
+            update(payload)
+        }.sign()
+        val wrapped = Base64.getMimeEncoder(76, "\n".toByteArray()).encodeToString(raw)
+        assertTrue(wrapped.contains("\n"))
+        assertTrue(ConfigSignature.verify(payload, wrapped, publicKeyB64(pair)))
+    }
+
+    @Test
     fun `rejects a tampered payload`() {
         val pair = keyPair()
         val sig = sign(payload, pair)

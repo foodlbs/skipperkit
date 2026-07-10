@@ -101,7 +101,10 @@ class SkipperApp : Application() {
                 }
             }
 
-            // 6. Apply cached remote config, if any.
+            // 6. Apply cached remote config, if any. Cache entries were
+            //    signature-verified when written; caches from installs that
+            //    predate signing are trusted as-is (overwritten on the next
+            //    verified fetch).
             runCatching { store.cachedRemoteConfigJson() }.getOrNull()?.let { cached ->
                 runCatching { RemoteConfigParser.parse(cached) }
                     .getOrNull()
@@ -110,7 +113,10 @@ class SkipperApp : Application() {
 
             // 7. Fetch fresh; verify its detached signature, then cache + apply
             //    only on a clean parse. A missing or invalid signature is
-            //    non-fatal: the cached/bundled config stays in effect.
+            //    non-fatal: the cached/bundled config stays in effect. The
+            //    signature covers the published bytes; the fetch's UTF-8
+            //    decode/re-encode is byte-identical for valid UTF-8 (anything
+            //    else fails verification, which is the correct outcome).
             val url = runCatching { store.remoteConfigUrl() }.getOrNull()
             if (url != null) {
                 val fresh = RemoteConfigSync.fetch(url)
