@@ -3,9 +3,11 @@ package com.skipperkit.settings
 import com.skipperkit.config.AppConfig
 import com.skipperkit.config.ConfigRepository
 import com.skipperkit.config.DefaultConfigs
+import com.skipperkit.config.SkipTarget
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
 /** Per-app user toggles surfaced by the settings UI. */
 data class AppToggles(
@@ -47,8 +49,8 @@ object SettingsRepository {
         val apps = DefaultConfigs.ALL.associate { cfg ->
             cfg.packageName to AppToggles(
                 enabled = cfg.enabled,
-                skipIntro = cfg.skipIntroViewIds.isNotEmpty() || cfg.skipIntroLabels.isNotEmpty(),
-                skipRecap = cfg.skipRecapViewIds.isNotEmpty() || cfg.skipRecapLabels.isNotEmpty(),
+                skipIntro = cfg.supports(SkipTarget.SKIP_INTRO),
+                skipRecap = cfg.supports(SkipTarget.SKIP_RECAP),
                 autoNext = cfg.autoNextEnabled,
             )
         }
@@ -56,11 +58,11 @@ object SettingsRepository {
     }
 
     fun setMaster(enabled: Boolean) {
-        _settings.value = _settings.value.copy(masterEnabled = enabled)
+        _settings.update { it.copy(masterEnabled = enabled) }
     }
 
     fun setDiscoverySuggestions(enabled: Boolean) {
-        _settings.value = _settings.value.copy(discoverySuggestions = enabled)
+        _settings.update { it.copy(discoverySuggestions = enabled) }
     }
 
     /** Read by the service to decide whether to offer discovery suggestions. */
@@ -79,32 +81,35 @@ object SettingsRepository {
             }
         }
 
-    @Synchronized
     fun ensureApp(packageName: String) {
-        val cur = _settings.value
-        if (cur.apps.containsKey(packageName)) return
-        _settings.value = cur.copy(
-            apps = cur.apps + (packageName to AppToggles(enabled = true, skipIntro = true, skipRecap = true, autoNext = false)),
-        )
+        _settings.update { cur ->
+            if (cur.apps.containsKey(packageName)) cur
+            else cur.copy(
+                apps = cur.apps + (packageName to AppToggles(enabled = true, skipIntro = true, skipRecap = true, autoNext = false)),
+            )
+        }
     }
 
-    @Synchronized
     fun dropApp(packageName: String) {
-        val cur = _settings.value
-        if (!cur.apps.containsKey(packageName)) return
-        _settings.value = cur.copy(apps = cur.apps - packageName)
+        _settings.update { cur ->
+            if (!cur.apps.containsKey(packageName)) cur
+            else cur.copy(apps = cur.apps - packageName)
+        }
     }
 
+    // MutableStateFlow.update is a CAS loop, so every read-modify-write here is
+    // atomic without mixing in @Synchronized.
     private fun update(packageName: String, transform: (AppToggles) -> AppToggles) {
-        val current = _settings.value
-        val toggles = current.apps[packageName] ?: return
-        _settings.value = current.copy(apps = current.apps + (packageName to transform(toggles)))
+        _settings.update { cur ->
+            val toggles = cur.apps[packageName] ?: return@update cur
+            cur.copy(apps = cur.apps + (packageName to transform(toggles)))
+        }
     }
 
     /**
      * The config the engine should act on, with user toggles applied on top of the
-     * verified [DefaultConfigs] identifiers. Disabled features have their id/label
-     * lists emptied — empty lists never match, so no engine change is needed.
+     * verified [DefaultConfigs] identifiers. Disabled features have their matcher
+     * entry dropped — absent entries never match, so no engine change is needed.
      */
     fun configFor(packageName: String): AppConfig? {
         val base = ConfigRepository.forPackage(packageName) ?: return null
@@ -113,12 +118,13 @@ object SettingsRepository {
         val toggles = s.apps[packageName] ?: return base
         return base.copy(
             enabled = toggles.enabled,
-            skipIntroViewIds = if (toggles.skipIntro) base.skipIntroViewIds else emptyList(),
-            skipIntroLabels = if (toggles.skipIntro) base.skipIntroLabels else emptyList(),
-            skipIntroLabelPrefixes = if (toggles.skipIntro) base.skipIntroLabelPrefixes else emptyList(),
-            skipRecapViewIds = if (toggles.skipRecap) base.skipRecapViewIds else emptyList(),
-            skipRecapLabels = if (toggles.skipRecap) base.skipRecapLabels else emptyList(),
-            skipRecapLabelPrefixes = if (toggles.skipRecap) base.skipRecapLabelPrefixes else emptyList(),
+            matchers = base.matchers.filterKeys { target ->
+                when (target) {
+                    SkipTarget.SKIP_INTRO -> toggles.skipIntro
+                    SkipTarget.SKIP_RECAP -> toggles.skipRecap
+                    else -> true // NEXT_EPISODE is gated by autoNextEnabled below
+                }
+            },
             autoNextEnabled = toggles.autoNext,
         )
     }

@@ -26,6 +26,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Phase 3: detects and clicks skip buttons in the supported apps.
@@ -68,7 +69,14 @@ class SkipAccessibilityService : AccessibilityService() {
         }
         ServiceRuntime.setRunning(true)
         applyScope()
-        scopeWatcher.launch { TaughtAppsRepository.taughtApps.collect { applyScope() } }
+        scopeWatcher.launch {
+            TaughtAppsRepository.taughtApps.collect {
+                // serviceInfo get/set is only reliable on the main thread; a
+                // background read can return null and silently drop the newly
+                // taught app from the event filter.
+                withContext(Dispatchers.Main) { applyScope() }
+            }
+        }
         Log.i(TAG, "Service connected (inspector=${inspector != null})")
     }
 
@@ -84,9 +92,14 @@ class SkipAccessibilityService : AccessibilityService() {
     }
 
     private fun applyScope() {
-        scopedPackages = BASELINE_PACKAGES + TaughtAppsRepository.currentPackages()
+        val packages = BASELINE_PACKAGES + TaughtAppsRepository.currentPackages()
+        scopedPackages = packages
+        // Engine state lives on the worker thread; evict debounce entries there.
+        // The handler is non-null for the whole connected lifetime; ?. only skips
+        // in the destroy-race window where eviction no longer matters.
+        workerHandler?.post { engine.retainPackages(packages) }
         val info = serviceInfo ?: run { Log.w(TAG, "applyScope: serviceInfo null"); return }
-        info.packageNames = scopedPackages.toTypedArray()
+        info.packageNames = packages.toTypedArray()
         serviceInfo = info
     }
 
@@ -147,7 +160,8 @@ class SkipAccessibilityService : AccessibilityService() {
                 )
             }
         } catch (t: Throwable) {
-            // Tree can invalidate mid-walk; a lost sweep is fine.
+            // Tree can invalidate mid-walk; a lost sweep is fine — but never silently.
+            Log.w(TAG, "Teach sweep aborted", t)
         }
     }
 
@@ -182,6 +196,7 @@ class SkipAccessibilityService : AccessibilityService() {
         val candidates = try {
             DiscoveryEngine.discover(root)
         } catch (t: Throwable) {
+            Log.w(DISCOVERY_TAG, "Discovery aborted", t)
             return
         }
         if (candidates.isEmpty()) return

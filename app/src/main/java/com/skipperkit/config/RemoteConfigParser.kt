@@ -43,28 +43,31 @@ object RemoteConfigParser {
         for (i in 0 until apps.length()) {
             val o = apps.optJSONObject(i) ?: continue
             val packageName = o.optString("packageName").trim()
-            if (packageName.isEmpty()) continue
+            if (!isValidPackageName(packageName)) continue
             result.add(
                 AppConfig(
                     packageName = packageName,
                     locale = o.optString("locale", "en"),
-                    skipIntroViewIds = o.stringList("skipIntroViewIds"),
-                    skipIntroLabels = o.stringList("skipIntroLabels"),
-                    skipRecapViewIds = o.stringList("skipRecapViewIds"),
-                    skipRecapLabels = o.stringList("skipRecapLabels"),
-                    nextEpisodeViewIds = o.stringList("nextEpisodeViewIds"),
-                    nextEpisodeLabels = o.stringList("nextEpisodeLabels"),
+                    matchers = mapOf(
+                        SkipTarget.SKIP_INTRO to o.matchSpec("skipIntro"),
+                        SkipTarget.SKIP_RECAP to o.matchSpec("skipRecap"),
+                        SkipTarget.NEXT_EPISODE to o.matchSpec("nextEpisode"),
+                    ),
                     enabled = o.optBoolean("enabled", true),
                     autoNextEnabled = o.optBoolean("autoNextEnabled", false),
-                    skipIntroLabelPrefixes = o.stringList("skipIntroLabelPrefixes"),
-                    skipRecapLabelPrefixes = o.stringList("skipRecapLabelPrefixes"),
-                    nextEpisodeLabelPrefixes = o.stringList("nextEpisodeLabelPrefixes"),
                     customButtons = o.customButtonList(),
                 ),
             )
         }
         return result
     }
+
+    /** Maps the wire field triple `<prefix>ViewIds/Labels/LabelPrefixes` to one [MatchSpec]. */
+    private fun JSONObject.matchSpec(prefix: String): MatchSpec = MatchSpec(
+        viewIds = stringList("${prefix}ViewIds"),
+        labels = stringList("${prefix}Labels"),
+        labelPrefixes = stringList("${prefix}LabelPrefixes"),
+    )
 
     private fun JSONObject.stringList(key: String): List<String> {
         val arr: JSONArray = optJSONArray(key) ?: return emptyList()

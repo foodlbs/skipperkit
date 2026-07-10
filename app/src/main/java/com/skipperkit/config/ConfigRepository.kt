@@ -69,12 +69,7 @@ object ConfigRepository {
     private fun stubConfig(packageName: String): AppConfig = AppConfig(
         packageName = packageName,
         locale = "en",
-        skipIntroViewIds = emptyList(),
-        skipIntroLabels = emptyList(),
-        skipRecapViewIds = emptyList(),
-        skipRecapLabels = emptyList(),
-        nextEpisodeViewIds = emptyList(),
-        nextEpisodeLabels = emptyList(),
+        matchers = emptyMap(),
         enabled = true,
         autoNextEnabled = false,
     )
@@ -94,29 +89,15 @@ object ConfigRepository {
             val forPkg = byPkg[config.packageName] ?: return@map config
             var c = config
             for (e in forPkg) {
-                c = when (e.target) {
-                    SkipTarget.SKIP_INTRO -> c.copy(
-                        skipIntroViewIds = c.skipIntroViewIds.appendIfPresent(e.viewId),
-                        skipIntroLabels = c.skipIntroLabels.appendIfPresent(e.label),
-                    )
-                    SkipTarget.SKIP_RECAP -> c.copy(
-                        skipRecapViewIds = c.skipRecapViewIds.appendIfPresent(e.viewId),
-                        skipRecapLabels = c.skipRecapLabels.appendIfPresent(e.label),
-                    )
-                    // Only end-of-episode cards reach here (vetted by the engine);
-                    // still gated at runtime by the per-app auto-next toggle.
-                    SkipTarget.NEXT_EPISODE -> c.copy(
-                        nextEpisodeViewIds = c.nextEpisodeViewIds.appendIfPresent(e.viewId),
-                        nextEpisodeLabels = c.nextEpisodeLabels.appendIfPresent(e.label),
-                    )
-                    // Custom buttons are managed separately via CustomButtonsRepository.
-                    SkipTarget.CUSTOM -> c
-                }
+                // Custom buttons are managed separately via CustomButtonsRepository.
+                // NEXT_EPISODE entries are end-of-episode cards only (vetted by the
+                // engine) and stay gated at runtime by the per-app auto-next toggle.
+                if (e.target == SkipTarget.CUSTOM) continue
+                c = c.copy(
+                    matchers = c.matchers + (e.target to c.spec(e.target).appending(e.viewId, e.label)),
+                )
             }
             c
         }
     }
-
-    private fun List<String>.appendIfPresent(value: String?): List<String> =
-        if (value.isNullOrEmpty() || contains(value)) this else this + value
 }

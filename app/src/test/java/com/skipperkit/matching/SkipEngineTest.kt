@@ -2,6 +2,7 @@ package com.skipperkit.matching
 
 import com.skipperkit.config.AppConfig
 import com.skipperkit.config.CustomButton
+import com.skipperkit.config.MatchSpec
 import com.skipperkit.config.SkipTarget
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -18,12 +19,20 @@ class SkipEngineTest {
     ) = AppConfig(
         packageName = pkg,
         locale = "en",
-        skipIntroViewIds = listOf("skipCreditsButtonTestTag"),
-        skipIntroLabels = listOf("SKIP INTRO"),
-        skipRecapViewIds = listOf("skipCreditsButtonTestTag"),
-        skipRecapLabels = listOf("SKIP RECAP"),
-        nextEpisodeViewIds = listOf("NextEpisodeButtonTestTag"),
-        nextEpisodeLabels = listOf("Next Episode"),
+        matchers = mapOf(
+            SkipTarget.SKIP_INTRO to MatchSpec(
+                viewIds = listOf("skipCreditsButtonTestTag"),
+                labels = listOf("SKIP INTRO"),
+            ),
+            SkipTarget.SKIP_RECAP to MatchSpec(
+                viewIds = listOf("skipCreditsButtonTestTag"),
+                labels = listOf("SKIP RECAP"),
+            ),
+            SkipTarget.NEXT_EPISODE to MatchSpec(
+                viewIds = listOf("NextEpisodeButtonTestTag"),
+                labels = listOf("Next Episode"),
+            ),
+        ),
         enabled = enabled,
         autoNextEnabled = autoNext,
     )
@@ -76,6 +85,30 @@ class SkipEngineTest {
         val prime = "com.amazon.avod.thirdpartyclient"
         val result = engine.onTree(prime, skipButton(), config().copy(packageName = prime))
         assertTrue(result is SkipEngine.Result.Clicked)
+    }
+
+    @Test
+    fun `retainPackages evicts debounce state for removed packages`() {
+        val now = longArrayOf(10_000)
+        val engine = SkipEngine(debounceMs = 1500, clock = fixedClock(now))
+
+        assertTrue(engine.onTree(pkg, skipButton(), config()) is SkipEngine.Result.Clicked)
+
+        // Package removed from scope: its debounce entry must not linger.
+        engine.retainPackages(emptySet())
+        assertTrue(engine.onTree(pkg, skipButton(), config()) is SkipEngine.Result.Clicked)
+    }
+
+    @Test
+    fun `retainPackages keeps debounce state for retained packages`() {
+        val now = longArrayOf(10_000)
+        val engine = SkipEngine(debounceMs = 1500, clock = fixedClock(now))
+
+        assertTrue(engine.onTree(pkg, skipButton(), config()) is SkipEngine.Result.Clicked)
+
+        engine.retainPackages(setOf(pkg))
+        now[0] = 11_000 // still inside the window
+        assertEquals(SkipEngine.Result.Debounced, engine.onTree(pkg, skipButton(), config()))
     }
 
     @Test
@@ -167,10 +200,10 @@ class SkipEngineTest {
         val text = FakeNode(text = "Next up: Matka King")
         val card = FakeNode(isClickable = true, children = listOf(text))
         val root = FakeNode(children = listOf(card))
-        val primeConfig = config(autoNext = true).copy(
-            nextEpisodeViewIds = emptyList(),
-            nextEpisodeLabels = emptyList(),
-            nextEpisodeLabelPrefixes = listOf("Next up:"),
+        val base = config(autoNext = true)
+        val primeConfig = base.copy(
+            matchers = base.matchers +
+                (SkipTarget.NEXT_EPISODE to MatchSpec(labelPrefixes = listOf("Next up:"))),
         )
         val engine = SkipEngine(clock = { 5_000L })
         assertEquals(

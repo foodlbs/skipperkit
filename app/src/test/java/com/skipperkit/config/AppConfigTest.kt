@@ -28,6 +28,23 @@ class AppConfigTest {
     }
 
     @Test
+    fun `supports reflects matcher map contents`() {
+        assertTrue(DefaultConfigs.NETFLIX.supports(SkipTarget.NEXT_EPISODE))
+        assertTrue(!DefaultConfigs.HULU.supports(SkipTarget.NEXT_EPISODE))
+        assertTrue(DefaultConfigs.HULU.supports(SkipTarget.SKIP_INTRO))
+    }
+
+    @Test
+    fun `an absent or empty matcher entry yields no active matcher`() {
+        // Absent entry and empty entry behave identically: nothing to search for.
+        val absent = AppConfig("com.x.y", "en", matchers = emptyMap(), enabled = true, autoNextEnabled = true)
+        val empty = absent.copy(matchers = mapOf(SkipTarget.NEXT_EPISODE to MatchSpec()))
+        assertTrue(absent.activeMatchers().isEmpty())
+        assertTrue(empty.activeMatchers().isEmpty())
+        assertTrue(!empty.supports(SkipTarget.NEXT_EPISODE))
+    }
+
+    @Test
     fun `activeMatchers excludes next episode when auto-next off`() {
         val targets = DefaultConfigs.NETFLIX.copy(autoNextEnabled = false).activeMatchers().map { it.target }
         assertEquals(listOf(SkipTarget.SKIP_INTRO, SkipTarget.SKIP_RECAP), targets)
@@ -44,13 +61,13 @@ class AppConfigTest {
 
     @Test
     fun `netflix skip uses the verified compose testTag`() {
-        assertTrue(DefaultConfigs.NETFLIX.skipIntroViewIds.contains("skipCreditsButtonTestTag"))
+        assertTrue(DefaultConfigs.NETFLIX.spec(SkipTarget.SKIP_INTRO).viewIds.contains("skipCreditsButtonTestTag"))
     }
 
     @Test
     fun `prime skip uses the verified contextual button test_tag`() {
         assertTrue(
-            DefaultConfigs.PRIME.skipIntroViewIds.any {
+            DefaultConfigs.PRIME.spec(SkipTarget.SKIP_INTRO).viewIds.any {
                 it.endsWith("contextualButton_skip_intro_Button")
             },
         )
@@ -58,13 +75,13 @@ class AppConfigTest {
 
     @Test
     fun `disney targets the up-next card button, not the control-bar next`() {
-        assertTrue(DefaultConfigs.DISNEY.nextEpisodeViewIds.contains("com.disney.disneyplus:id/upNextLiteButton"))
-        assertTrue(DefaultConfigs.DISNEY.nextEpisodeViewIds.none { it.endsWith(":id/nextButton") })
+        assertTrue(DefaultConfigs.DISNEY.spec(SkipTarget.NEXT_EPISODE).viewIds.contains("com.disney.disneyplus:id/upNextLiteButton"))
+        assertTrue(DefaultConfigs.DISNEY.spec(SkipTarget.NEXT_EPISODE).viewIds.none { it.endsWith(":id/nextButton") })
     }
 
     @Test
     fun `prime next-episode is supported via dynamic prefix`() {
-        assertTrue(DefaultConfigs.PRIME.nextEpisodeLabelPrefixes.contains("Next up:"))
+        assertTrue(DefaultConfigs.PRIME.spec(SkipTarget.NEXT_EPISODE).labelPrefixes.contains("Next up:"))
         // The prefix matcher is only active when auto-next is on.
         val targets = DefaultConfigs.PRIME.copy(autoNextEnabled = true).activeMatchers()
         val nextMatcher = targets.first { it.target == SkipTarget.NEXT_EPISODE }
@@ -84,8 +101,8 @@ class AppConfigTest {
         labelOnly.forEach { pkg ->
             val config = DefaultConfigs.forPackage(pkg)
             assertTrue("$pkg missing from DefaultConfigs", config != null)
-            assertTrue("$pkg must match Skip Intro by label", config!!.skipIntroLabels.isNotEmpty())
-            assertTrue("$pkg must match Skip Recap by label", config.skipRecapLabels.isNotEmpty())
+            assertTrue("$pkg must match Skip Intro by label", config!!.spec(SkipTarget.SKIP_INTRO).labels.isNotEmpty())
+            assertTrue("$pkg must match Skip Recap by label", config.spec(SkipTarget.SKIP_RECAP).labels.isNotEmpty())
         }
     }
 
@@ -97,9 +114,7 @@ class AppConfigTest {
             "com.disney.disneyplus",
         )
         DefaultConfigs.ALL.filter { it.packageName !in verified }.forEach { config ->
-            assertTrue(config.packageName, config.nextEpisodeViewIds.isEmpty())
-            assertTrue(config.packageName, config.nextEpisodeLabels.isEmpty())
-            assertTrue(config.packageName, config.nextEpisodeLabelPrefixes.isEmpty())
+            assertTrue(config.packageName, config.spec(SkipTarget.NEXT_EPISODE).isEmpty)
             assertTrue(config.packageName, !config.autoNextEnabled)
         }
     }
@@ -112,9 +127,7 @@ class AppConfigTest {
 
     @Test
     fun `prime never targets the ad upsell button`() {
-        val allPrimeViewIds = DefaultConfigs.PRIME.run {
-            skipIntroViewIds + skipRecapViewIds + nextEpisodeViewIds
-        }
+        val allPrimeViewIds = DefaultConfigs.PRIME.matchers.values.flatMap { it.viewIds }
         assertTrue(allPrimeViewIds.none { it.contains("go_ad_free") })
     }
 }

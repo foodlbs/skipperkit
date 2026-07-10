@@ -53,6 +53,68 @@ class DiscoveryEngineTest {
     }
 
     @Test
+    fun `does not reject a dynamic title that merely contains 'rent'`() {
+        // "Rent-A-Pal" is a real movie title; only purchase actions should be denied.
+        val text = FakeNode(text = "Next up: Rent-A-Pal")
+        val card = FakeNode(isClickable = true, children = listOf(text))
+        assertEquals(SkipTarget.NEXT_EPISODE, DiscoveryEngine.discover(FakeNode(children = listOf(card))).single().target)
+    }
+
+    @Test
+    fun `does not reject a dynamic title that merely contains 'buy'`() {
+        val text = FakeNode(text = "Next up: The Buy In")
+        val card = FakeNode(isClickable = true, children = listOf(text))
+        assertEquals(SkipTarget.NEXT_EPISODE, DiscoveryEngine.discover(FakeNode(children = listOf(card))).single().target)
+    }
+
+    @Test
+    fun `rejects purchase and account actions`() {
+        val root = FakeNode(
+            children = listOf(
+                FakeNode(text = "Rent or buy next episode", isClickable = true),
+                FakeNode(text = "Subscribe to watch the next episode", isClickable = true),
+                FakeNode(text = "Sign in to play next", isClickable = true),
+            ),
+        )
+        assertTrue(DiscoveryEngine.discover(root).isEmpty())
+    }
+
+    @Test
+    fun `rejects anything carrying a price`() {
+        val root = FakeNode(
+            children = listOf(
+                FakeNode(text = "Rent \$2.99 to watch the next episode", isClickable = true),
+                FakeNode(text = "Next episode — £1.99", isClickable = true),
+            ),
+        )
+        assertTrue(DiscoveryEngine.discover(root).isEmpty())
+    }
+
+    @Test
+    fun `rejects purchase CTAs phrased around next episode`() {
+        val root = FakeNode(
+            children = listOf(
+                FakeNode(text = "Buy next episode", isClickable = true),
+                FakeNode(text = "Rent next episode in HD", isClickable = true),
+            ),
+        )
+        assertTrue(DiscoveryEngine.discover(root).isEmpty())
+    }
+
+    @Test
+    fun `classifies non-adjacent skip-intro phrasing`() {
+        val node = FakeNode(text = "Skip the intro", isClickable = true)
+        assertEquals(SkipTarget.SKIP_INTRO, DiscoveryEngine.discover(node).single().target)
+    }
+
+    @Test
+    fun `classifies skip credits as skip intro`() {
+        // Netflix uses the same control for credits and intro skipping.
+        val node = FakeNode(text = "Skip Credits", isClickable = true)
+        assertEquals(SkipTarget.SKIP_INTRO, DiscoveryEngine.discover(node).single().target)
+    }
+
+    @Test
     fun `flags a match with no clickable ancestor`() {
         val text = FakeNode(text = "Skip Intro") // not clickable, no clickable parent
         val candidate = DiscoveryEngine.discover(FakeNode(children = listOf(text))).single()

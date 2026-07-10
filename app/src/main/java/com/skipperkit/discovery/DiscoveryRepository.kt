@@ -86,6 +86,7 @@ object DiscoveryRepository {
     }
 
     /** Re-hydrate persisted decisions on startup (before wiring listeners). */
+    @Synchronized
     fun restore(approved: List<DiscoveredEntry>, dismissed: Set<String>) {
         approvedByKey.clear()
         approved.forEach { approvedByKey[it.key] = it }

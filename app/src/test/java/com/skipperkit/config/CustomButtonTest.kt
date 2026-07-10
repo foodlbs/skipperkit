@@ -16,12 +16,7 @@ class CustomButtonTest {
     private fun config(buttons: List<CustomButton>) = AppConfig(
         packageName = "com.example.app",
         locale = "en",
-        skipIntroViewIds = listOf("a/intro"),
-        skipIntroLabels = emptyList(),
-        skipRecapViewIds = emptyList(),
-        skipRecapLabels = emptyList(),
-        nextEpisodeViewIds = emptyList(),
-        nextEpisodeLabels = emptyList(),
+        matchers = mapOf(SkipTarget.SKIP_INTRO to MatchSpec(viewIds = listOf("a/intro"))),
         enabled = true,
         autoNextEnabled = false,
         customButtons = buttons,
@@ -52,7 +47,9 @@ class CustomButtonTest {
 
     @Test
     fun `configs without custom buttons are unchanged`() {
+        // Only SKIP_INTRO has identifiers in this fixture; empty specs (recap)
+        // produce no matcher at all.
         val targets = config(emptyList()).activeMatchers().map { it.target }
-        assertEquals(listOf(SkipTarget.SKIP_INTRO, SkipTarget.SKIP_RECAP), targets)
+        assertEquals(listOf(SkipTarget.SKIP_INTRO), targets)
     }
 }

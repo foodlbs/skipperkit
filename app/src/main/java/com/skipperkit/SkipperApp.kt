@@ -18,10 +18,10 @@ import kotlinx.coroutines.launch
 
 /**
  * Process entry point (Phase 6). On startup, in this order:
- *   1. restore persisted user toggles from DataStore,
- *   2. apply the cached remote config (works offline),
- *   3. fetch a fresh remote config over HTTPS; on success cache + apply it,
- *   4. keep persisting future toggle changes.
+ *   1. restore persisted state from DataStore (taught apps, buttons, toggles, discoveries),
+ *   2. wire persistence listeners and start the settings-persist collector,
+ *   3. apply the cached remote config (works offline),
+ *   4. fetch a fresh remote config over HTTPS; on success cache + apply it.
  *
  * Every step degrades gracefully: a missing/failed remote config just leaves the
  * bundled (or last cached) identifiers in place.
@@ -63,28 +63,51 @@ class SkipperApp : Application() {
                 DiscoveryRepository.restore(approved, dismissed)
             }.onFailure { Log.w(TAG, "Could not load discovery state", it) }
 
-            // 4. Wire persistence listeners.
+            // 4. Wire persistence listeners BEFORE any network work, so nothing
+            //    mutated from here on can be lost — and never silently.
             TaughtAppsRepository.onChanged = { apps ->
-                scope.launch { runCatching { store.saveTaughtApps(apps) } }
+                scope.launch {
+                    runCatching { store.saveTaughtApps(apps) }
+                        .onFailure { Log.e(TAG, "Failed to persist taught apps", it) }
+                }
             }
             CustomButtonsRepository.onChanged = { buttons ->
-                scope.launch { runCatching { store.saveCustomButtons(buttons) } }
+                scope.launch {
+                    runCatching { store.saveCustomButtons(buttons) }
+                        .onFailure { Log.e(TAG, "Failed to persist custom buttons", it) }
+                }
             }
             DiscoveryRepository.onApprovedChanged = { entries ->
-                scope.launch { runCatching { store.saveApprovedDiscovered(entries) } }
+                scope.launch {
+                    runCatching { store.saveApprovedDiscovered(entries) }
+                        .onFailure { Log.e(TAG, "Failed to persist approved discoveries", it) }
+                }
             }
             DiscoveryRepository.onDismissedChanged = { keys ->
-                scope.launch { runCatching { store.saveDismissedDiscovered(keys) } }
+                scope.launch {
+                    runCatching { store.saveDismissedDiscovered(keys) }
+                        .onFailure { Log.e(TAG, "Failed to persist dismissed discoveries", it) }
+                }
             }
 
-            // 2. Apply cached remote config, if any.
+            // 5. Persist all future toggle changes. Its own coroutine: a slow
+            //    remote fetch below must not delay it, and a persistence failure
+            //    must not take startup down with it.
+            scope.launch {
+                SettingsRepository.settings.collect {
+                    runCatching { store.saveUserSettings(it) }
+                        .onFailure { Log.e(TAG, "Failed to persist settings", it) }
+                }
+            }
+
+            // 6. Apply cached remote config, if any.
             runCatching { store.cachedRemoteConfigJson() }.getOrNull()?.let { cached ->
                 runCatching { RemoteConfigParser.parse(cached) }
                     .getOrNull()
                     ?.let { ConfigRepository.applyRemote(it) }
             }
 
-            // 3. Fetch fresh; cache + apply only on a clean parse.
+            // 7. Fetch fresh; cache + apply only on a clean parse.
             val url = runCatching { store.remoteConfigUrl() }.getOrNull()
             if (url != null) {
                 RemoteConfigSync.fetch(url)?.let { fresh ->
@@ -92,13 +115,11 @@ class SkipperApp : Application() {
                     if (!parsed.isNullOrEmpty()) {
                         ConfigRepository.applyRemote(parsed)
                         runCatching { store.saveRemoteConfigJson(fresh) }
+                            .onFailure { Log.w(TAG, "Failed to cache remote config", it) }
                         Log.i(TAG, "Applied remote config (${parsed.size} apps)")
                     }
                 }
             }
-
-            // 4. Persist all future toggle changes.
-            SettingsRepository.settings.collect { runCatching { store.saveUserSettings(it) } }
         }
     }
 

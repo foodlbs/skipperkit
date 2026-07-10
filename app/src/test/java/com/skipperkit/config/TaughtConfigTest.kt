@@ -21,7 +21,7 @@ class TaughtConfigTest {
         ConfigRepository.setTaughtApps(listOf(hbo))
         val c = ConfigRepository.forPackage(hbo)!!
         assertTrue(c.enabled)
-        assertTrue(c.skipIntroViewIds.isEmpty() && c.skipIntroLabels.isEmpty())
+        assertTrue(c.spec(SkipTarget.SKIP_INTRO).isEmpty)
         assertEquals(false, c.autoNextEnabled)
     }
 
@@ -30,7 +30,7 @@ class TaughtConfigTest {
         ConfigRepository.setDiscovered(
             listOf(DiscoveredEntry(hbo, SkipTarget.SKIP_INTRO, viewId = null, label = "Skip Intro")),
         )
-        assertTrue(ConfigRepository.forPackage(hbo)!!.skipIntroLabels.contains("Skip Intro"))
+        assertTrue(ConfigRepository.forPackage(hbo)!!.spec(SkipTarget.SKIP_INTRO).labels.contains("Skip Intro"))
     }
 
     @Test fun `removing a taught app drops its config`() {
