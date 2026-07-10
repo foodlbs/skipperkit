@@ -130,7 +130,7 @@ private fun SettingsRoute(onOpenAccessibilitySettings: () -> Unit) {
 
     fun buildPayload(pkg: String): String? = ContributionPort.build(
         packageName = pkg,
-        displayName = taughtNames[pkg] ?: displayNameFor(pkg),
+        displayName = taughtNames[pkg] ?: DefaultConfigs.displayName(pkg),
         entries = contributableEntries(pkg),
         appVersionName = appVersionOf(pkg),
         skipperkitVersion = BuildConfig.VERSION_NAME,
@@ -196,7 +196,7 @@ private fun SettingsRoute(onOpenAccessibilitySettings: () -> Unit) {
         val skipRecapSupported = base.supports(SkipTarget.SKIP_RECAP)
         AppUiState(
             packageName = base.packageName,
-            displayName = taughtNames[base.packageName] ?: displayNameFor(base.packageName),
+            displayName = taughtNames[base.packageName] ?: DefaultConfigs.displayName(base.packageName),
             enabled = toggles?.enabled ?: base.enabled,
             skipIntro = toggles?.skipIntro ?: true,
             skipRecap = toggles?.skipRecap ?: true,
@@ -221,7 +221,7 @@ private fun SettingsRoute(onOpenAccessibilitySettings: () -> Unit) {
     val suggestions = pendingSuggestions.map { e ->
         SuggestionUi(
             key = e.key,
-            appName = displayNameFor(e.packageName),
+            appName = DefaultConfigs.displayName(e.packageName),
             label = e.displayLabel,
             detail = e.viewId ?: e.label.orEmpty(),
         )
@@ -268,7 +268,7 @@ private fun SettingsRoute(onOpenAccessibilitySettings: () -> Unit) {
             }
         },
         onExportApp = { pkg ->
-            val app = taughtApps.firstOrNull { it.packageName == pkg } ?: TaughtApp(pkg, displayNameFor(pkg))
+            val app = taughtApps.firstOrNull { it.packageName == pkg } ?: TaughtApp(pkg, DefaultConfigs.displayName(pkg))
             val json = TaughtAppPort.export(app, DiscoveryRepository.approvedForPackage(pkg), customButtonsMap[pkg] ?: emptyList())
             val send = Intent(Intent.ACTION_SEND).apply {
                 type = "text/plain"
@@ -292,7 +292,7 @@ private fun SettingsRoute(onOpenAccessibilitySettings: () -> Unit) {
         },
         onContributeApp = ::contribute,
         onContributeAll = ::contributeAll,
-        contributeOffer = contributeOfferPkg?.let { taughtNames[it] ?: displayNameFor(it) },
+        contributeOffer = contributeOfferPkg?.let { taughtNames[it] ?: DefaultConfigs.displayName(it) },
         onContributeOfferSend = { contributeOfferPkg?.let { contribute(it) }; contributeOfferPkg = null },
         onContributeOfferDismiss = { contributeOfferPkg = null },
         onTeachApp = { pkg -> TeachModeRepository.arm(pkg) },
@@ -361,19 +361,6 @@ private fun SettingsRoute(onOpenAccessibilitySettings: () -> Unit) {
 
 private const val HEALTHY_WINDOW_MS = 5 * 60 * 1000L
 private const val MAX_CONTRIBUTE_ALL = 10
-
-private fun displayNameFor(packageName: String): String = when (packageName) {
-    "com.netflix.mediaclient" -> "Netflix"
-    "com.amazon.avod.thirdpartyclient" -> "Prime Video"
-    "com.disney.disneyplus" -> "Disney+"
-    "com.crunchyroll.crunchyroid" -> "Crunchyroll"
-    "com.wbd.stream" -> "HBO Max"
-    "com.hulu.plus" -> "Hulu"
-    "com.cbs.app" -> "Paramount+"
-    "com.peacocktv.peacockandroid" -> "Peacock"
-    "com.apple.atve.androidtv.appletv" -> "Apple TV"
-    else -> packageName
-}
 
 private fun relativeTime(ageMs: Long): String = when {
     ageMs < 60_000 -> "just now"

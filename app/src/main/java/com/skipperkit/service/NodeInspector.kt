@@ -6,6 +6,7 @@ import android.os.HandlerThread
 import android.os.SystemClock
 import android.util.Log
 import android.view.accessibility.AccessibilityNodeInfo
+import com.skipperkit.matching.TreeSearch
 
 /**
  * Diagnostic-only tree dumper, gated by [com.skipperkit.BuildConfig.DEBUG_NODE_INSPECTOR].
@@ -81,7 +82,7 @@ internal class NodeInspector {
             logNode(node, depth, rect)
         }
 
-        if (depth >= MAX_DEPTH) return
+        if (depth >= TreeSearch.MAX_DEPTH) return
 
         val childCount = node.childCount
         for (i in 0 until childCount) {
@@ -128,6 +129,5 @@ internal class NodeInspector {
         private const val MIN_INTERVAL_MS = 1000L
 
         /** Guards against pathological / cyclic trees. */
-        private const val MAX_DEPTH = 60
     }
 }

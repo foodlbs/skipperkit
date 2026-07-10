@@ -1,6 +1,7 @@
 package com.skipperkit.discovery
 
 import com.skipperkit.matching.NodeView
+import com.skipperkit.matching.TreeSearch
 
 enum class NextEpisodeVerdict { END_CARD, CONTROL_BAR, UNKNOWN }
 
@@ -54,13 +55,11 @@ object HeuristicNextEpisodeClassifier : NextEpisodeClassifier {
         node.viewId?.takeIf { it.isNotEmpty() }?.let { ids.add(it) }
         node.text?.trim()?.takeIf { it.isNotEmpty() }?.let { texts.add(it.lowercase()) }
         node.contentDescription?.trim()?.takeIf { it.isNotEmpty() }?.let { texts.add(it.lowercase()) }
-        if (depth >= MAX_DEPTH) return
+        if (depth >= TreeSearch.MAX_DEPTH) return
         for (i in 0 until node.childCount) {
             node.childAt(i)?.let { scan(it, depth + 1, ids, texts) }
         }
     }
-
-    private const val MAX_DEPTH = 60
 
     private val END_CARD_IDS = setOf("NextEpisodeButtonTestTag", "WatchCreditsButtonTestTag")
     private val END_CARD_ID_FRAGMENTS = listOf("upNext", "up_next")

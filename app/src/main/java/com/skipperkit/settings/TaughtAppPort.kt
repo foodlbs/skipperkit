@@ -2,6 +2,7 @@ package com.skipperkit.settings
 
 import com.skipperkit.config.CustomButton
 import com.skipperkit.config.SkipTarget
+import com.skipperkit.config.RISKY_BUTTON_REGEX
 import com.skipperkit.config.isValidPackageName
 import com.skipperkit.discovery.DiscoveredEntry
 import org.json.JSONArray
@@ -36,8 +37,6 @@ object TaughtAppPort {
     // to flood the approved set or the config singleton with unbounded data.
     private const val MAX_BUTTONS = 20
     private const val MAX_STRING = 256
-
-    private val RISKY = Regex("(?i)\\b(pay|buy|purchase|order|confirm|subscribe|delete|remove|send|transfer|checkout)\\b")
 
     fun export(
         app: TaughtApp,
@@ -116,7 +115,7 @@ object TaughtAppPort {
                 if (viewId == null && label == null) return@mapNotNull null
                 val key = viewId ?: "label:${label!!.lowercase()}"
                 val parsedEnabled = if (o.has("enabled")) o.optBoolean("enabled", true) else true
-                val risky = RISKY.containsMatchIn(
+                val risky = RISKY_BUTTON_REGEX.containsMatchIn(
                     listOfNotNull(name, label, viewId?.substringAfterLast('/')?.replace('_', ' ')).joinToString(" ")
                 )
                 CustomButton(

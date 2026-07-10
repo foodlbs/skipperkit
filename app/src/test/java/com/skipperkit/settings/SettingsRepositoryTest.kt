@@ -17,9 +17,9 @@ class SettingsRepositoryTest {
         SettingsRepository.setMaster(true)
         SettingsRepository.setDiscoverySuggestions(true)
         SettingsRepository.setAppEnabled(netflix, true)
-        SettingsRepository.setFeature(netflix, "skipIntro", true)
-        SettingsRepository.setFeature(netflix, "skipRecap", true)
-        SettingsRepository.setFeature(netflix, "autoNext", false)
+        SettingsRepository.setFeature(netflix, AppFeature.SKIP_INTRO, true)
+        SettingsRepository.setFeature(netflix, AppFeature.SKIP_RECAP, true)
+        SettingsRepository.setFeature(netflix, AppFeature.AUTO_NEXT, false)
     }
 
     @Test
@@ -45,7 +45,7 @@ class SettingsRepositoryTest {
 
     @Test
     fun `disabling skip intro empties its matchers`() {
-        SettingsRepository.setFeature(netflix, "skipIntro", false)
+        SettingsRepository.setFeature(netflix, AppFeature.SKIP_INTRO, false)
         val config = SettingsRepository.configFor(netflix)!!
         assertTrue(config.spec(SkipTarget.SKIP_INTRO).isEmpty)
         // Skip recap is untouched.
@@ -54,7 +54,7 @@ class SettingsRepositoryTest {
 
     @Test
     fun `auto next toggle flows into config`() {
-        SettingsRepository.setFeature(netflix, "autoNext", true)
+        SettingsRepository.setFeature(netflix, AppFeature.AUTO_NEXT, true)
         assertTrue(SettingsRepository.configFor(netflix)!!.autoNextEnabled)
     }
 

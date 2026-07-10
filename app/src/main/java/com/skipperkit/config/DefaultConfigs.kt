@@ -163,4 +163,25 @@ object DefaultConfigs {
 
     fun forPackage(packageName: String): AppConfig? =
         ALL.firstOrNull { it.packageName == packageName }
+
+    /**
+     * Human names for the bundled apps — the single place they live. Kept out
+     * of [AppConfig] deliberately: the remote overlay replaces whole configs,
+     * and a displayName field would silently vanish with every remote update.
+     */
+    private val DISPLAY_NAMES = mapOf(
+        "com.netflix.mediaclient" to "Netflix",
+        "com.amazon.avod.thirdpartyclient" to "Prime Video",
+        "com.disney.disneyplus" to "Disney+",
+        "com.crunchyroll.crunchyroid" to "Crunchyroll",
+        "com.wbd.stream" to "HBO Max",
+        "com.hulu.plus" to "Hulu",
+        "com.cbs.app" to "Paramount+",
+        "com.peacocktv.peacockandroid" to "Peacock",
+        "com.apple.atve.androidtv.appletv" to "Apple TV",
+    )
+
+    /** Display name for a bundled package; the package name itself otherwise. */
+    fun displayName(packageName: String): String =
+        DISPLAY_NAMES[packageName] ?: packageName
 }
