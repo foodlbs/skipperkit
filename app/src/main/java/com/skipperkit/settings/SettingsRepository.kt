@@ -3,6 +3,7 @@ package com.skipperkit.settings
 import com.skipperkit.config.AppConfig
 import com.skipperkit.config.ConfigRepository
 import com.skipperkit.config.DefaultConfigs
+import com.skipperkit.config.SkipTarget
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -107,8 +108,8 @@ object SettingsRepository {
 
     /**
      * The config the engine should act on, with user toggles applied on top of the
-     * verified [DefaultConfigs] identifiers. Disabled features have their id/label
-     * lists emptied — empty lists never match, so no engine change is needed.
+     * verified [DefaultConfigs] identifiers. Disabled features have their matcher
+     * entry dropped — absent entries never match, so no engine change is needed.
      */
     fun configFor(packageName: String): AppConfig? {
         val base = ConfigRepository.forPackage(packageName) ?: return null
@@ -117,12 +118,13 @@ object SettingsRepository {
         val toggles = s.apps[packageName] ?: return base
         return base.copy(
             enabled = toggles.enabled,
-            skipIntroViewIds = if (toggles.skipIntro) base.skipIntroViewIds else emptyList(),
-            skipIntroLabels = if (toggles.skipIntro) base.skipIntroLabels else emptyList(),
-            skipIntroLabelPrefixes = if (toggles.skipIntro) base.skipIntroLabelPrefixes else emptyList(),
-            skipRecapViewIds = if (toggles.skipRecap) base.skipRecapViewIds else emptyList(),
-            skipRecapLabels = if (toggles.skipRecap) base.skipRecapLabels else emptyList(),
-            skipRecapLabelPrefixes = if (toggles.skipRecap) base.skipRecapLabelPrefixes else emptyList(),
+            matchers = base.matchers.filterKeys { target ->
+                when (target) {
+                    SkipTarget.SKIP_INTRO -> toggles.skipIntro
+                    SkipTarget.SKIP_RECAP -> toggles.skipRecap
+                    else -> true // NEXT_EPISODE is gated by autoNextEnabled below
+                }
+            },
             autoNextEnabled = toggles.autoNext,
         )
     }

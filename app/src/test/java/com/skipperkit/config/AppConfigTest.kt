@@ -28,6 +28,51 @@ class AppConfigTest {
     }
 
     @Test
+    fun `supports reflects matcher map contents`() {
+        assertTrue(DefaultConfigs.NETFLIX.supports(SkipTarget.NEXT_EPISODE))
+        assertTrue(!DefaultConfigs.HULU.supports(SkipTarget.NEXT_EPISODE))
+        assertTrue(DefaultConfigs.HULU.supports(SkipTarget.SKIP_INTRO))
+    }
+
+    @Test
+    fun `wire-shaped constructor and matcher map construct equal configs`() {
+        val wire = AppConfig(
+            packageName = "com.x.y",
+            locale = "en",
+            skipIntroViewIds = listOf("id1"),
+            skipIntroLabels = listOf("Skip Intro"),
+            skipRecapViewIds = emptyList(),
+            skipRecapLabels = emptyList(),
+            nextEpisodeViewIds = emptyList(),
+            nextEpisodeLabels = emptyList(),
+            enabled = true,
+            autoNextEnabled = false,
+        )
+        val mapped = AppConfig(
+            packageName = "com.x.y",
+            locale = "en",
+            matchers = mapOf(
+                SkipTarget.SKIP_INTRO to MatchSpec(viewIds = listOf("id1"), labels = listOf("Skip Intro")),
+                SkipTarget.SKIP_RECAP to MatchSpec(),
+                SkipTarget.NEXT_EPISODE to MatchSpec(),
+            ),
+            enabled = true,
+            autoNextEnabled = false,
+        )
+        assertEquals(wire, mapped)
+    }
+
+    @Test
+    fun `a matcher entry with only empty lists never becomes an active matcher hit`() {
+        // Absent entry and empty entry behave identically: nothing to match.
+        val absent = AppConfig("com.x.y", "en", matchers = emptyMap(), enabled = true, autoNextEnabled = true)
+        val empty = absent.copy(matchers = mapOf(SkipTarget.NEXT_EPISODE to MatchSpec()))
+        assertTrue(absent.activeMatchers().isEmpty())
+        assertEquals(1, empty.activeMatchers().size) // present but matches nothing (empty lists)
+        assertTrue(!empty.supports(SkipTarget.NEXT_EPISODE))
+    }
+
+    @Test
     fun `activeMatchers excludes next episode when auto-next off`() {
         val targets = DefaultConfigs.NETFLIX.copy(autoNextEnabled = false).activeMatchers().map { it.target }
         assertEquals(listOf(SkipTarget.SKIP_INTRO, SkipTarget.SKIP_RECAP), targets)

@@ -2,6 +2,7 @@ package com.skipperkit.matching
 
 import com.skipperkit.config.AppConfig
 import com.skipperkit.config.CustomButton
+import com.skipperkit.config.MatchSpec
 import com.skipperkit.config.SkipTarget
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -191,10 +192,10 @@ class SkipEngineTest {
         val text = FakeNode(text = "Next up: Matka King")
         val card = FakeNode(isClickable = true, children = listOf(text))
         val root = FakeNode(children = listOf(card))
-        val primeConfig = config(autoNext = true).copy(
-            nextEpisodeViewIds = emptyList(),
-            nextEpisodeLabels = emptyList(),
-            nextEpisodeLabelPrefixes = listOf("Next up:"),
+        val base = config(autoNext = true)
+        val primeConfig = base.copy(
+            matchers = base.matchers +
+                (SkipTarget.NEXT_EPISODE to MatchSpec(labelPrefixes = listOf("Next up:"))),
         )
         val engine = SkipEngine(clock = { 5_000L })
         assertEquals(

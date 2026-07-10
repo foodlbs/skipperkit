@@ -187,13 +187,9 @@ private fun SettingsRoute(onOpenAccessibilitySettings: () -> Unit) {
 
     val apps = baseConfigs.map { base ->
         val toggles = userSettings.apps[base.packageName]
-        val autoNextSupported = base.nextEpisodeViewIds.isNotEmpty() ||
-            base.nextEpisodeLabels.isNotEmpty() ||
-            base.nextEpisodeLabelPrefixes.isNotEmpty()
-        val skipIntroSupported = base.skipIntroViewIds.isNotEmpty() || base.skipIntroLabels.isNotEmpty() ||
-            base.skipIntroLabelPrefixes.isNotEmpty()
-        val skipRecapSupported = base.skipRecapViewIds.isNotEmpty() || base.skipRecapLabels.isNotEmpty() ||
-            base.skipRecapLabelPrefixes.isNotEmpty()
+        val autoNextSupported = base.supports(SkipTarget.NEXT_EPISODE)
+        val skipIntroSupported = base.supports(SkipTarget.SKIP_INTRO)
+        val skipRecapSupported = base.supports(SkipTarget.SKIP_RECAP)
         AppUiState(
             packageName = base.packageName,
             displayName = taughtNames[base.packageName] ?: displayNameFor(base.packageName),
