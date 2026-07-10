@@ -37,6 +37,7 @@ captures/
 *.jks
 *.keystore
 keystore.properties
+*.pem
 
 # Local planning notes — leaked machine paths into history once; keep untracked
 plans/
