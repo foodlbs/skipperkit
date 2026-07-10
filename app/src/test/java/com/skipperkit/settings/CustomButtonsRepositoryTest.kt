@@ -29,6 +29,26 @@ class CustomButtonsRepositoryTest {
         TaughtAppsRepository.restore(emptyList())
     }
 
+    // ── curated (bundled) button overrides ───────────────────────────────────
+
+    @Test fun `setEnabled seeds an override for a bundled curated button`() {
+        val netflix = "com.netflix.mediaclient"
+        val curated = com.skipperkit.config.DefaultConfigs.NETFLIX.customButtons.first()
+        try {
+            CustomButtonsRepository.setEnabled(netflix, curated.key, enabled = true)
+            assertTrue(CustomButtonsRepository.forPackage(netflix).single { it.key == curated.key }.enabled)
+            // And it flows into the effective config.
+            assertTrue(ConfigRepository.forPackage(netflix)!!.customButtons.single { it.key == curated.key }.enabled)
+        } finally {
+            CustomButtonsRepository.removeForPackage(netflix)
+        }
+    }
+
+    @Test fun `setEnabled stays a no-op for keys that are neither taught nor curated`() {
+        CustomButtonsRepository.setEnabled(pkg, "unknown/key", enabled = true)
+        assertTrue(CustomButtonsRepository.forPackage(pkg).isEmpty())
+    }
+
     // ── propagation into ConfigRepository ────────────────────────────────────
 
     @Test fun `add propagates into ConfigRepository customButtons`() {

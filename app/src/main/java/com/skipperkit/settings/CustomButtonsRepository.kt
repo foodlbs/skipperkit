@@ -2,6 +2,7 @@ package com.skipperkit.settings
 
 import com.skipperkit.config.ConfigRepository
 import com.skipperkit.config.CustomButton
+import com.skipperkit.config.DefaultConfigs
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -47,12 +48,22 @@ object CustomButtonsRepository {
         propagate()
     }
 
-    /** Toggle the enabled state of a button; no-op when not found. */
+    /**
+     * Toggle the enabled state of a button. When the key has no user entry yet
+     * but matches a bundled curated button, an override is seeded from it —
+     * that's how the user opts into curated buttons. No-op for unknown keys.
+     */
     @Synchronized
     fun setEnabled(packageName: String, key: String, enabled: Boolean) {
-        val existing = _buttons.value[packageName] ?: return
+        val existing = _buttons.value[packageName] ?: emptyList()
         val idx = existing.indexOfFirst { it.key == key }
-        if (idx == -1) return
+        if (idx == -1) {
+            val curated = DefaultConfigs.forPackage(packageName)
+                ?.customButtons?.firstOrNull { it.key == key } ?: return
+            _buttons.value = _buttons.value + (packageName to (existing + curated.copy(enabled = enabled)))
+            propagate()
+            return
+        }
         val updated = existing.toMutableList()
         updated[idx] = updated[idx].copy(enabled = enabled)
         _buttons.value = _buttons.value + (packageName to updated)
