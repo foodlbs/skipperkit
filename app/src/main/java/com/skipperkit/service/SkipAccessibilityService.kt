@@ -9,6 +9,7 @@ import android.os.SystemClock
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import com.skipperkit.BuildConfig
+import com.skipperkit.config.DefaultConfigs
 import com.skipperkit.config.SkipTarget
 import com.skipperkit.discovery.DiscoveredEntry
 import com.skipperkit.discovery.DiscoveryEngine
@@ -271,17 +272,10 @@ class SkipAccessibilityService : AccessibilityService() {
         private const val TEACH_SWEEP_INTERVAL_MS = 1000L
 
         /** The built-in apps; always in scope. User-added apps extend this at runtime.
-         *  Must stay in sync with accessibility_service_config.xml packageNames. */
-        val BASELINE_PACKAGES: Set<String> = setOf(
-            "com.netflix.mediaclient",
-            "com.amazon.avod.thirdpartyclient",
-            "com.disney.disneyplus",
-            "com.crunchyroll.crunchyroid",
-            "com.wbd.stream",
-            "com.hulu.plus",
-            "com.cbs.app",
-            "com.peacocktv.peacockandroid",
-            "com.apple.atve.androidtv.appletv",
-        )
+         *  Derived from DefaultConfigs so adding a bundled app is one edit — but
+         *  accessibility_service_config.xml packageNames is XML the framework
+         *  reads directly and must still be updated by hand to match. */
+        val BASELINE_PACKAGES: Set<String> =
+            DefaultConfigs.ALL.map { it.packageName }.toSet()
     }
 }
