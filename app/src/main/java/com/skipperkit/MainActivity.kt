@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.provider.Settings
-import android.util.Log
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -18,8 +17,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.collectAsState
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.platform.LocalContext
@@ -28,8 +25,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.skipperkit.config.ConfigRepository
 import com.skipperkit.config.DefaultConfigs
-import com.skipperkit.contribute.ContributionPort
-import com.skipperkit.contribute.ContributionSender
+import com.skipperkit.config.SkipTarget
 import com.skipperkit.data.SettingsStore
 import com.skipperkit.discovery.DiscoveryRepository
 import com.skipperkit.service.InstalledAppsProvider
@@ -42,21 +38,17 @@ import com.skipperkit.settings.TaughtApp
 import com.skipperkit.settings.TaughtAppPort
 import com.skipperkit.settings.TaughtAppsRepository
 import com.skipperkit.teach.TeachModeRepository
-import com.skipperkit.ui.settings.AppUiState
 import com.skipperkit.ui.settings.ContributionConsentDialog
-import com.skipperkit.ui.settings.CustomButtonUi
 import com.skipperkit.ui.settings.InstalledAppUi
 import com.skipperkit.ui.settings.ServiceStatus
 import com.skipperkit.ui.settings.SettingsUiState
+import com.skipperkit.ui.settings.SettingsStateMapper
 import com.skipperkit.ui.settings.SkipperKitSettingsScreen
 import com.skipperkit.ui.settings.SkipperKitTheme
-import com.skipperkit.ui.settings.SuggestionUi
-import com.skipperkit.config.SkipTarget
 import com.skipperkit.discovery.DiscoveredEntry
 import com.skipperkit.ui.settings.TeachCandidateUi
 import com.skipperkit.ui.settings.TeachKind
 import com.skipperkit.ui.settings.TeachNameDialog
-import java.util.Locale
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -90,10 +82,8 @@ private fun SettingsRoute(onOpenAccessibilitySettings: () -> Unit) {
     val provider = remember { InstalledAppsProvider(context) }
     val pickerScope = rememberCoroutineScope()
     val settingsStore = remember { SettingsStore(context) }
-    var contributeOfferPkg by remember { mutableStateOf<String?>(null) }
-    var consentPayloads by remember { mutableStateOf<List<String>?>(null) }
-    var sendInFlight by remember { mutableStateOf(false) }
     var teachPickKey by remember { mutableStateOf<String?>(null) }
+    val contribution = remember { SettingsContribution(context, pickerScope, settingsStore) }
 
     // Whether the service is enabled in system Accessibility settings can change
     // while we're backgrounded (the user toggles it there), so refresh on RESUME.
@@ -115,117 +105,14 @@ private fun SettingsRoute(onOpenAccessibilitySettings: () -> Unit) {
 
     val taughtNames = taughtApps.associate { it.packageName to it.displayName }
 
-    fun appVersionOf(pkg: String): String? = runCatching {
-        context.packageManager.getPackageInfo(pkg, 0).versionName
-    }.getOrNull()
-
-    fun contributableEntries(pkg: String) = DiscoveryRepository.approvedForPackage(pkg)
-    // Bundled curated buttons are already public — never contribute them back.
-    fun contributableCustoms(pkg: String): List<CustomButton> {
-        val curatedKeys = DefaultConfigs.forPackage(pkg)?.customButtons?.map { it.key }?.toSet() ?: emptySet()
-        return (customButtonsMap[pkg] ?: emptyList()).filter { it.enabled && it.key !in curatedKeys }
-    }
-    fun isContributable(pkg: String) =
-        contributableEntries(pkg).isNotEmpty() || contributableCustoms(pkg).isNotEmpty()
-
-    fun buildPayload(pkg: String): String? = ContributionPort.build(
-        packageName = pkg,
-        displayName = taughtNames[pkg] ?: DefaultConfigs.displayName(pkg),
-        entries = contributableEntries(pkg),
-        appVersionName = appVersionOf(pkg),
-        skipperkitVersion = BuildConfig.VERSION_NAME,
-        locale = Locale.getDefault().language,
-        customButtons = contributableCustoms(pkg),
+    val apps = SettingsStateMapper.appUiStates(
+        baseConfigs = baseConfigs,
+        userSettings = userSettings,
+        taughtNames = taughtNames,
+        contributable = contribution::isContributable,
     )
 
-    fun sendPayloads(payloads: List<String>) {
-        if (sendInFlight || payloads.isEmpty()) return
-        sendInFlight = true
-        pickerScope.launch {
-            try {
-                // Concurrent sends: worst case is one 8 s timeout, not payloads × 8 s.
-                val results = withContext(Dispatchers.IO) {
-                    payloads.map { p ->
-                        async { ContributionSender.send(SettingsStore.CONTRIBUTION_URL, p) }
-                    }.awaitAll()
-                }
-                val sent = results.count { it == ContributionSender.Result.SENT }
-                Toast.makeText(
-                    context,
-                    when {
-                        sent == payloads.size -> "Sent — thank you!"
-                        sent > 0 -> "Sent $sent of ${payloads.size} — thank you!"
-                        results.any { it == ContributionSender.Result.RATE_LIMITED } ->
-                            "Daily contribution limit reached — try again tomorrow"
-                        else -> "Couldn't send — try again later"
-                    },
-                    Toast.LENGTH_SHORT,
-                ).show()
-            } finally {
-                sendInFlight = false
-            }
-        }
-    }
-
-    fun contributePayloads(payloads: List<String>) {
-        if (payloads.isEmpty()) return
-        pickerScope.launch {
-            try {
-                if (settingsStore.contributionConsent()) sendPayloads(payloads)
-                else consentPayloads = payloads
-            } catch (t: Throwable) {
-                Log.w("SkipperKit", "Could not read contribution consent", t)
-                Toast.makeText(context, "Couldn't send — try again later", Toast.LENGTH_SHORT).show()
-            }
-        }
-    }
-
-    fun contribute(pkg: String) = contributePayloads(listOfNotNull(buildPayload(pkg)))
-
-    fun contributeAll() = contributePayloads(
-        baseConfigs.map { it.packageName }
-            .filter(::isContributable)
-            .mapNotNull(::buildPayload)
-            .take(MAX_CONTRIBUTE_ALL), // server allows 10 submissions/IP/day
-    )
-
-    val apps = baseConfigs.map { base ->
-        val toggles = userSettings.apps[base.packageName]
-        val autoNextSupported = base.supports(SkipTarget.NEXT_EPISODE)
-        val skipIntroSupported = base.supports(SkipTarget.SKIP_INTRO)
-        val skipRecapSupported = base.supports(SkipTarget.SKIP_RECAP)
-        AppUiState(
-            packageName = base.packageName,
-            displayName = taughtNames[base.packageName] ?: DefaultConfigs.displayName(base.packageName),
-            enabled = toggles?.enabled ?: base.enabled,
-            skipIntro = toggles?.skipIntro ?: true,
-            skipRecap = toggles?.skipRecap ?: true,
-            autoNext = toggles?.autoNext ?: base.autoNextEnabled,
-            autoNextSupported = autoNextSupported,
-            skipIntroSupported = skipIntroSupported,
-            skipRecapSupported = skipRecapSupported,
-            removable = taughtApps.any { it.packageName == base.packageName },
-            contributable = isContributable(base.packageName),
-            // Merged view: bundled curated buttons (disabled until opted in)
-            // plus the user's taught buttons and overrides.
-            customButtons = run {
-                val curatedKeys = DefaultConfigs.forPackage(base.packageName)
-                    ?.customButtons?.map { it.key }?.toSet() ?: emptySet()
-                base.customButtons.map {
-                    CustomButtonUi(it.key, it.name, it.enabled, isCurated = it.key in curatedKeys)
-                }
-            },
-        )
-    }
-
-    val suggestions = pendingSuggestions.map { e ->
-        SuggestionUi(
-            key = e.key,
-            appName = DefaultConfigs.displayName(e.packageName),
-            label = e.displayLabel,
-            detail = e.viewId ?: e.label.orEmpty(),
-        )
-    }
+    val suggestions = SettingsStateMapper.suggestionUis(pendingSuggestions)
 
     val state = SettingsUiState(
         masterEnabled = userSettings.masterEnabled,
@@ -252,7 +139,7 @@ private fun SettingsRoute(onOpenAccessibilitySettings: () -> Unit) {
         onApproveSuggestion = { key ->
             val pkg = DiscoveryRepository.pending.value.firstOrNull { it.key == key }?.packageName
             DiscoveryRepository.approve(key)
-            contributeOfferPkg = pkg
+            contribution.offerFor(pkg)
         },
         onDismissSuggestion = DiscoveryRepository::dismiss,
         onDiscoveryToggle = SettingsRepository::setDiscoverySuggestions,
@@ -290,11 +177,11 @@ private fun SettingsRoute(onOpenAccessibilitySettings: () -> Unit) {
             }
             shared != null
         },
-        onContributeApp = ::contribute,
-        onContributeAll = ::contributeAll,
-        contributeOffer = contributeOfferPkg?.let { taughtNames[it] ?: DefaultConfigs.displayName(it) },
-        onContributeOfferSend = { contributeOfferPkg?.let { contribute(it) }; contributeOfferPkg = null },
-        onContributeOfferDismiss = { contributeOfferPkg = null },
+        onContributeApp = contribution::contribute,
+        onContributeAll = { contribution.contributeAll(baseConfigs.map { it.packageName }) },
+        contributeOffer = contribution.offerPkg?.let { taughtNames[it] ?: DefaultConfigs.displayName(it) },
+        onContributeOfferSend = contribution::sendOffer,
+        onContributeOfferDismiss = contribution::dismissOffer,
         onTeachApp = { pkg -> TeachModeRepository.arm(pkg) },
         onTeachCancel = { TeachModeRepository.disarm() },
         onTeachPick = { key -> teachPickKey = key },
@@ -302,15 +189,11 @@ private fun SettingsRoute(onOpenAccessibilitySettings: () -> Unit) {
         onCustomButtonRemove = CustomButtonsRepository::remove,
     )
 
-    consentPayloads?.let { payloads ->
+    contribution.consentPayloads?.let { payloads ->
         ContributionConsentDialog(
             payload = payloads.joinToString("\n\n"),
-            onConfirm = {
-                pickerScope.launch { settingsStore.saveContributionConsent(true) }
-                sendPayloads(payloads)
-                consentPayloads = null
-            },
-            onDismiss = { consentPayloads = null },
+            onConfirm = contribution::confirmConsent,
+            onDismiss = contribution::dismissConsent,
         )
     }
 
@@ -347,7 +230,7 @@ private fun SettingsRoute(onOpenAccessibilitySettings: () -> Unit) {
                                 ),
                             )
                             // Taught a shareable skip button — offer to send it upstream.
-                            contributeOfferPkg = armedPkg
+                            contribution.offerFor(armedPkg)
                         }
                     }
                     TeachModeRepository.disarm()
@@ -360,7 +243,6 @@ private fun SettingsRoute(onOpenAccessibilitySettings: () -> Unit) {
 }
 
 private const val HEALTHY_WINDOW_MS = 5 * 60 * 1000L
-private const val MAX_CONTRIBUTE_ALL = 10
 
 private fun relativeTime(ageMs: Long): String = when {
     ageMs < 60_000 -> "just now"
