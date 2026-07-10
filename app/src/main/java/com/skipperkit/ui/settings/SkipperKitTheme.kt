@@ -46,32 +46,6 @@ internal val LocalSkipperSemanticColors =
 /* Brand accents — used as small leading accents only, never as backgrounds.
  * Shown when the app isn't installed (no launcher icon to load); approximate
  * brand colors keep the letter tiles distinguishable. */
-internal object Brand {
-    val Netflix = Color(0xFFE50914)
-    val Prime = Color(0xFF00A8E1)
-    val Disney = Color(0xFF1F4FE0)
-    val Crunchyroll = Color(0xFFF47521)
-    val HboMax = Color(0xFF991EFF)
-    val Hulu = Color(0xFF1CE783)
-    val Paramount = Color(0xFF0064FF)
-    val Peacock = Color(0xFFFFC900)
-    val AppleTv = Color(0xFFD7D9DC)
-
-    fun accentFor(packageName: String, displayName: String): Pair<Color, Char> =
-        when (packageName) {
-            "com.netflix.mediaclient" -> Netflix to 'N'
-            "com.amazon.avod.thirdpartyclient" -> Prime to 'P'
-            "com.disney.disneyplus" -> Disney to 'D'
-            "com.crunchyroll.crunchyroid" -> Crunchyroll to 'C'
-            "com.wbd.stream" -> HboMax to 'M'
-            "com.hulu.plus" -> Hulu to 'H'
-            "com.cbs.app" -> Paramount to 'P'
-            "com.peacocktv.peacockandroid" -> Peacock to 'P'
-            "com.apple.atve.androidtv.appletv" -> AppleTv to 'A'
-            else -> Color(0xFF8E9099) to (displayName.firstOrNull() ?: '?')
-        }
-}
-
 /* ── Color schemes (calm blue seed) ────────────────────────────────────── */
 
 private val DarkColors: ColorScheme = darkColorScheme(
