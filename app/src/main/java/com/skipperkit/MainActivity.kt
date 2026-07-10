@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.provider.Settings
+import android.util.Log
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -165,8 +166,13 @@ private fun SettingsRoute(onOpenAccessibilitySettings: () -> Unit) {
     fun contributePayloads(payloads: List<String>) {
         if (payloads.isEmpty()) return
         pickerScope.launch {
-            if (settingsStore.contributionConsent()) sendPayloads(payloads)
-            else consentPayloads = payloads
+            try {
+                if (settingsStore.contributionConsent()) sendPayloads(payloads)
+                else consentPayloads = payloads
+            } catch (t: Throwable) {
+                Log.w("SkipperKit", "Could not read contribution consent", t)
+                Toast.makeText(context, "Couldn't send — try again later", Toast.LENGTH_SHORT).show()
+            }
         }
     }
 

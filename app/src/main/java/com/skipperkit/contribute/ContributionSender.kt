@@ -1,5 +1,6 @@
 package com.skipperkit.contribute
 
+import android.util.Log
 import java.net.URL
 import javax.net.ssl.HttpsURLConnection
 
@@ -11,11 +12,15 @@ object ContributionSender {
 
     enum class Result { SENT, RATE_LIMITED, FAILED }
 
+    private const val TAG = "SkipperKit"
     private const val TIMEOUT_MS = 8_000
 
     fun send(urlString: String, jsonBody: String): Result {
-        if (!urlString.startsWith("https://")) return Result.FAILED
-        return runCatching {
+        if (!urlString.startsWith("https://")) {
+            Log.w(TAG, "Refusing non-HTTPS contribution URL")
+            return Result.FAILED
+        }
+        return try {
             val conn = URL(urlString).openConnection() as HttpsURLConnection
             try {
                 conn.requestMethod = "POST"
@@ -27,11 +32,17 @@ object ContributionSender {
                 when {
                     conn.responseCode in 200..299 -> Result.SENT
                     conn.responseCode == 429 -> Result.RATE_LIMITED
-                    else -> Result.FAILED
+                    else -> {
+                        Log.w(TAG, "Contribution HTTP ${conn.responseCode}")
+                        Result.FAILED
+                    }
                 }
             } finally {
                 conn.disconnect()
             }
-        }.getOrDefault(Result.FAILED)
+        } catch (t: Throwable) {
+            Log.w(TAG, "Contribution send failed", t)
+            Result.FAILED
+        }
     }
 }
