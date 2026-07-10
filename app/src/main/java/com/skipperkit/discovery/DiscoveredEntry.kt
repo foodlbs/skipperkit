@@ -5,9 +5,9 @@ import com.skipperkit.config.SkipTarget
 /**
  * A skip control found by [DiscoveryEngine] and (once approved) promoted into the
  * active config. Identified by a stable view-id when available, otherwise by its
- * visible label. Only SKIP_INTRO / SKIP_RECAP are ever represented here —
- * NEXT_EPISODE is excluded because the heuristic can't tell the always-present
- * control-bar button from the end-of-episode card.
+ * visible label. NEXT_EPISODE entries DO flow through the repositories — the
+ * engine only proposes them for vetted end-of-episode cards — but
+ * ContributionPort strips them before anything is sent upstream.
  */
 data class DiscoveredEntry(
     val packageName: String,

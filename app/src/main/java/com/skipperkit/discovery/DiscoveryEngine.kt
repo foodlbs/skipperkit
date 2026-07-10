@@ -32,19 +32,19 @@ object DiscoveryEngine {
         nextEpisodeClassifier: NextEpisodeClassifier = HeuristicNextEpisodeClassifier,
     ): List<DiscoveryCandidate> {
         val found = LinkedHashMap<String, DiscoveryCandidate>()
-        walk(root, depth = 0) { node ->
+        TreeSearch.forEach(root) { node ->
             val text = (node.text?.trim().takeUnless { it.isNullOrEmpty() }
                 ?: node.contentDescription?.trim().takeUnless { it.isNullOrEmpty() })
-                ?: return@walk
+                ?: return@forEach
             val lower = text.lowercase()
-            if (PRICE.containsMatchIn(lower) || DENY.any { lower.contains(it) }) return@walk
-            val target = classify(lower) ?: return@walk
+            if (PRICE.containsMatchIn(lower) || DENY.any { lower.contains(it) }) return@forEach
+            val target = classify(lower) ?: return@forEach
             // A next-episode control is only surfaced when it's the end-of-episode
             // card — never the always-present control-bar next button.
             if (target == SkipTarget.NEXT_EPISODE &&
                 nextEpisodeClassifier.classify(node, root) != NextEpisodeVerdict.END_CARD
             ) {
-                return@walk
+                return@forEach
             }
             val candidate = DiscoveryCandidate(
                 target = target,
@@ -69,15 +69,6 @@ object DiscoveryEngine {
         lower.contains("skip credits") || (lower.contains("skip") && lower.contains("intro")) ->
             SkipTarget.SKIP_INTRO
         else -> null
-    }
-
-    private fun walk(node: NodeView, depth: Int, visit: (NodeView) -> Unit) {
-        visit(node)
-        if (depth >= TreeSearch.MAX_DEPTH) return
-        for (i in 0 until node.childCount) {
-            val child = node.childAt(i) ?: continue
-            walk(child, depth + 1, visit)
-        }
     }
 
     private val NEXT_SIGNALS = listOf("next episode", "next ep", "play next", "up next", "next up")
