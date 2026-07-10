@@ -55,6 +55,22 @@ class RemoteConfigParserTest {
     }
 
     @Test
+    fun `skips entries with malformed package names`() {
+        val json = """
+            {
+              "apps": [
+                { "packageName": "not a package!" },
+                { "packageName": "singleword" },
+                { "packageName": "../etc/passwd" },
+                { "packageName": "com.ok.app" }
+              ]
+            }
+        """.trimIndent()
+        val configs = RemoteConfigParser.parse(json)
+        assertEquals(listOf("com.ok.app"), configs.map { it.packageName })
+    }
+
+    @Test
     fun `empty apps array yields empty list`() {
         assertTrue(RemoteConfigParser.parse("""{ "apps": [] }""").isEmpty())
     }

@@ -43,7 +43,7 @@ object RemoteConfigParser {
         for (i in 0 until apps.length()) {
             val o = apps.optJSONObject(i) ?: continue
             val packageName = o.optString("packageName").trim()
-            if (packageName.isEmpty()) continue
+            if (!isValidPackageName(packageName)) continue
             result.add(
                 AppConfig(
                     packageName = packageName,

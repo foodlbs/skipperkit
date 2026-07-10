@@ -2,6 +2,7 @@ package com.skipperkit.settings
 
 import com.skipperkit.config.CustomButton
 import com.skipperkit.config.SkipTarget
+import com.skipperkit.config.isValidPackageName
 import com.skipperkit.discovery.DiscoveredEntry
 import org.json.JSONArray
 import org.json.JSONObject
@@ -35,8 +36,6 @@ object TaughtAppPort {
     // to flood the approved set or the config singleton with unbounded data.
     private const val MAX_BUTTONS = 20
     private const val MAX_STRING = 256
-
-    private val PACKAGE_REGEX = Regex("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+$")
 
     private val RISKY = Regex("(?i)\\b(pay|buy|purchase|order|confirm|subscribe|delete|remove|send|transfer|checkout)\\b")
 
@@ -91,7 +90,7 @@ object TaughtAppPort {
         val version = root.optInt(FORMAT_KEY)
         if (version < 1 || version > FORMAT_VERSION) return null
         val packageName = root.optString("packageName").trim()
-        if (!PACKAGE_REGEX.matches(packageName)) return null
+        if (!isValidPackageName(packageName)) return null
         val displayName = root.optString("displayName").trim()
             .take(MAX_DISPLAY_NAME).ifEmpty { packageName }
 
