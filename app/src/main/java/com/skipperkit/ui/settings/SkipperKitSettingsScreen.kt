@@ -1,6 +1,5 @@
 package com.skipperkit.ui.settings
 
-import com.skipperkit.settings.AppFeature
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -73,29 +72,10 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun SkipperKitSettingsScreen(
     state: SettingsUiState,
-    onMasterToggle: (Boolean) -> Unit,
-    onAppEnabledToggle: (packageName: String, Boolean) -> Unit,
-    onFeatureToggle: (packageName: String, feature: AppFeature, Boolean) -> Unit,
-    onOpenAccessibilitySettings: () -> Unit,
-    modifier: Modifier = Modifier,
-    onApproveSuggestion: (String) -> Unit = {},
-    onDismissSuggestion: (String) -> Unit = {},
-    onDiscoveryToggle: (Boolean) -> Unit = {},
-    onRemoveApp: (packageName: String) -> Unit = {},
-    onAddApp: (packageName: String, displayName: String) -> Unit = { _, _ -> },
-    onLoadInstalledApps: () -> Unit = {},
-    onExportApp: (packageName: String) -> Unit = {},
-    onImportApp: (json: String) -> Boolean = { false },
-    onContributeApp: (packageName: String) -> Unit = {},
+    callbacks: SettingsScreenCallbacks = SettingsScreenCallbacks(),
+    appCallbacks: AppCardCallbacks = AppCardCallbacks(),
     contributeOffer: String? = null,
-    onContributeOfferSend: () -> Unit = {},
-    onContributeOfferDismiss: () -> Unit = {},
-    onContributeAll: () -> Unit = {},
-    onTeachApp: (packageName: String) -> Unit = {},
-    onTeachCancel: () -> Unit = {},
-    onTeachPick: (candidateKey: String) -> Unit = {},
-    onCustomButtonToggle: (packageName: String, key: String, Boolean) -> Unit = { _, _, _ -> },
-    onCustomButtonRemove: (packageName: String, key: String) -> Unit = { _, _ -> },
+    modifier: Modifier = Modifier,
 ) {
     Scaffold(
         modifier = modifier,
@@ -121,14 +101,14 @@ fun SkipperKitSettingsScreen(
             item("status") {
                 StatusCard(
                     service = state.service,
-                    onOpenAccessibilitySettings = onOpenAccessibilitySettings,
+                    onOpenAccessibilitySettings = callbacks.onOpenAccessibilitySettings,
                 )
             }
 
             item("master") {
                 MasterSwitchCard(
                     checked = state.masterEnabled,
-                    onCheckedChange = onMasterToggle,
+                    onCheckedChange = callbacks.onMasterToggle,
                 )
             }
 
@@ -137,8 +117,8 @@ fun SkipperKitSettingsScreen(
                 items(state.suggestions, key = { "sug-${it.key}" }) { suggestion ->
                     SuggestionCard(
                         suggestion = suggestion,
-                        onApprove = { onApproveSuggestion(suggestion.key) },
-                        onDismiss = { onDismissSuggestion(suggestion.key) },
+                        onApprove = { callbacks.onApproveSuggestion(suggestion.key) },
+                        onDismiss = { callbacks.onDismissSuggestion(suggestion.key) },
                     )
                 }
             }
@@ -147,8 +127,8 @@ fun SkipperKitSettingsScreen(
                 item("contribute-offer") {
                     ContributeOfferCard(
                         appName = contributeOffer,
-                        onSend = onContributeOfferSend,
-                        onDismiss = onContributeOfferDismiss,
+                        onSend = callbacks.onContributeOfferSend,
+                        onDismiss = callbacks.onContributeOfferDismiss,
                     )
                 }
             }
@@ -158,7 +138,7 @@ fun SkipperKitSettingsScreen(
                     SectionLabel("Apps")
                     Spacer(Modifier.weight(1f))
                     if (state.apps.any { it.contributable }) {
-                        TextButton(onClick = onContributeAll) { Text("Contribute all") }
+                        TextButton(onClick = callbacks.onContributeAll) { Text("Contribute all") }
                     }
                 }
             }
@@ -167,27 +147,18 @@ fun SkipperKitSettingsScreen(
                 AppCard(
                     app = app,
                     masterEnabled = state.masterEnabled,
-                    onAppEnabledToggle = onAppEnabledToggle,
-                    onFeatureToggle = onFeatureToggle,
-                    onRemoveApp = onRemoveApp,
-                    onExportApp = onExportApp,
-                    onContributeApp = onContributeApp,
-                    onTeachApp = onTeachApp,
+                    callbacks = appCallbacks,
                     teachActive = app.packageName == state.teachArmedPackage,
                     teachCandidates = state.teachCandidates,
-                    onTeachCancel = onTeachCancel,
-                    onTeachPick = onTeachPick,
-                    onCustomButtonToggle = onCustomButtonToggle,
-                    onCustomButtonRemove = onCustomButtonRemove,
                 )
             }
 
             item("add-app") {
                 AddAppCard(
                     installed = state.installedApps,
-                    onExpand = onLoadInstalledApps,
-                    onPick = onAddApp,
-                    onImport = onImportApp,
+                    onExpand = callbacks.onLoadInstalledApps,
+                    onPick = callbacks.onAddApp,
+                    onImport = callbacks.onImportApp,
                 )
             }
 
@@ -197,7 +168,7 @@ fun SkipperKitSettingsScreen(
                     title = "Suggest new skip buttons",
                     subtitle = "Notice skip buttons SkipperKit isn't configured for and offer to use them",
                     checked = state.discoverySuggestionsEnabled,
-                    onCheckedChange = onDiscoveryToggle,
+                    onCheckedChange = callbacks.onDiscoveryToggle,
                 )
             }
         }

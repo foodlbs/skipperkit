@@ -46,18 +46,9 @@ import androidx.core.graphics.drawable.toBitmap
 internal fun AppCard(
     app: AppUiState,
     masterEnabled: Boolean,
-    onAppEnabledToggle: (String, Boolean) -> Unit,
-    onFeatureToggle: (String, AppFeature, Boolean) -> Unit,
-    onRemoveApp: (String) -> Unit = {},
-    onExportApp: (String) -> Unit = {},
-    onContributeApp: (String) -> Unit = {},
-    onTeachApp: (String) -> Unit = {},
+    callbacks: AppCardCallbacks = AppCardCallbacks(),
     teachActive: Boolean = false,
     teachCandidates: List<TeachCandidateUi> = emptyList(),
-    onTeachCancel: () -> Unit = {},
-    onTeachPick: (String) -> Unit = {},
-    onCustomButtonToggle: (String, String, Boolean) -> Unit = { _, _, _ -> },
-    onCustomButtonRemove: (String, String) -> Unit = { _, _ -> },
 ) {
     val cs = MaterialTheme.colorScheme
     val subActive = masterEnabled && app.enabled
@@ -91,7 +82,7 @@ internal fun AppCard(
             SkipperSwitch(
                 checked = app.enabled,
                 enabled = masterEnabled,
-                onCheckedChange = { onAppEnabledToggle(app.packageName, it) },
+                onCheckedChange = { callbacks.onEnabledToggle(app.packageName, it) },
             )
         }
 
@@ -103,24 +94,24 @@ internal fun AppCard(
             modifier = Modifier.padding(start = 10.dp, end = 10.dp),
         ) {
             if (teachActive) {
-                TextButton(onClick = onTeachCancel) {
+                TextButton(onClick = callbacks.onTeachCancel) {
                     Text("Cancel teaching")
                 }
             } else {
-                TextButton(onClick = { onTeachApp(app.packageName) }) {
+                TextButton(onClick = { callbacks.onTeach(app.packageName) }) {
                     Text("Teach")
                 }
             }
             if (app.contributable) {
-                TextButton(onClick = { onContributeApp(app.packageName) }) {
+                TextButton(onClick = { callbacks.onContribute(app.packageName) }) {
                     Text("Contribute")
                 }
             }
             if (app.removable) {
-                TextButton(onClick = { onExportApp(app.packageName) }) {
+                TextButton(onClick = { callbacks.onExport(app.packageName) }) {
                     Text("Share")
                 }
-                TextButton(onClick = { onRemoveApp(app.packageName) }) {
+                TextButton(onClick = { callbacks.onRemove(app.packageName) }) {
                     Text("Remove")
                 }
             }
@@ -131,7 +122,7 @@ internal fun AppCard(
             TeachSection(
                 displayName = app.displayName,
                 candidates = teachCandidates,
-                onPick = onTeachPick,
+                onPick = callbacks.onTeachPick,
             )
         }
 
@@ -145,7 +136,7 @@ internal fun AppCard(
                         subtitle = "Tap the intro skip button",
                         checked = app.skipIntro,
                         enabled = subActive,
-                        onCheckedChange = { onFeatureToggle(app.packageName, AppFeature.SKIP_INTRO, it) },
+                        onCheckedChange = { callbacks.onFeatureToggle(app.packageName, AppFeature.SKIP_INTRO, it) },
                     )
                 }
                 if (app.skipRecapSupported) {
@@ -154,7 +145,7 @@ internal fun AppCard(
                         subtitle = "Tap \"Skip recap\" when shown",
                         checked = app.skipRecap,
                         enabled = subActive,
-                        onCheckedChange = { onFeatureToggle(app.packageName, AppFeature.SKIP_RECAP, it) },
+                        onCheckedChange = { callbacks.onFeatureToggle(app.packageName, AppFeature.SKIP_RECAP, it) },
                     )
                 }
                 if (app.autoNextSupported || app.skipIntroSupported || app.skipRecapSupported) {
@@ -167,15 +158,15 @@ internal fun AppCard(
                         },
                         checked = app.autoNext && app.autoNextSupported,
                         enabled = subActive && app.autoNextSupported,
-                        onCheckedChange = { onFeatureToggle(app.packageName, AppFeature.AUTO_NEXT, it) },
+                        onCheckedChange = { callbacks.onFeatureToggle(app.packageName, AppFeature.AUTO_NEXT, it) },
                     )
                 }
                 for (button in app.customButtons) {
                     CustomButtonRow(
                         button = button,
                         subActive = subActive,
-                        onToggle = { onCustomButtonToggle(app.packageName, button.key, it) },
-                        onRemove = { onCustomButtonRemove(app.packageName, button.key) },
+                        onToggle = { callbacks.onCustomButtonToggle(app.packageName, button.key, it) },
+                        onRemove = { callbacks.onCustomButtonRemove(app.packageName, button.key) },
                     )
                 }
             }
