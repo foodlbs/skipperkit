@@ -38,8 +38,10 @@ import com.skipperkit.settings.TaughtApp
 import com.skipperkit.settings.TaughtAppPort
 import com.skipperkit.settings.TaughtAppsRepository
 import com.skipperkit.teach.TeachModeRepository
+import com.skipperkit.ui.settings.AppCardCallbacks
 import com.skipperkit.ui.settings.ContributionConsentDialog
 import com.skipperkit.ui.settings.InstalledAppUi
+import com.skipperkit.ui.settings.SettingsScreenCallbacks
 import com.skipperkit.ui.settings.ServiceStatus
 import com.skipperkit.ui.settings.SettingsUiState
 import com.skipperkit.ui.settings.SettingsStateMapper
@@ -132,61 +134,65 @@ private fun SettingsRoute(onOpenAccessibilitySettings: () -> Unit) {
 
     SkipperKitSettingsScreen(
         state = state,
-        onMasterToggle = SettingsRepository::setMaster,
-        onAppEnabledToggle = SettingsRepository::setAppEnabled,
-        onFeatureToggle = SettingsRepository::setFeature,
-        onOpenAccessibilitySettings = onOpenAccessibilitySettings,
-        onApproveSuggestion = { key ->
-            val pkg = DiscoveryRepository.pending.value.firstOrNull { it.key == key }?.packageName
-            DiscoveryRepository.approve(key)
-            contribution.offerFor(pkg)
-        },
-        onDismissSuggestion = DiscoveryRepository::dismiss,
-        onDiscoveryToggle = SettingsRepository::setDiscoverySuggestions,
-        onRemoveApp = TaughtAppsRepository::remove,
-        onAddApp = { pkg, name -> TaughtAppsRepository.add(TaughtApp(pkg, name)) },
-        onLoadInstalledApps = {
-            val taken = baseConfigs.map { it.packageName }.toSet() + context.packageName
-            pickerScope.launch {
-                val result = withContext(Dispatchers.IO) {
-                    provider.launchableApps(exclude = taken).map { InstalledAppUi(it.packageName, it.displayName) }
-                }
-                installed = result
-            }
-        },
-        onExportApp = { pkg ->
-            val app = taughtApps.firstOrNull { it.packageName == pkg } ?: TaughtApp(pkg, DefaultConfigs.displayName(pkg))
-            val json = TaughtAppPort.export(app, DiscoveryRepository.approvedForPackage(pkg), customButtonsMap[pkg] ?: emptyList())
-            val send = Intent(Intent.ACTION_SEND).apply {
-                type = "text/plain"
-                putExtra(Intent.EXTRA_SUBJECT, "SkipperKit config: ${app.displayName}")
-                putExtra(Intent.EXTRA_TEXT, json)
-            }
-            context.startActivity(Intent.createChooser(send, "Share ${app.displayName} config"))
-        },
-        onImportApp = { json ->
-            val shared = TaughtAppPort.parse(json)
-            if (shared != null) {
-                // Built-ins must not become "taught": that would render them
-                // removable, and removing would wipe their toggles and config.
-                if (DefaultConfigs.forPackage(shared.app.packageName) == null) {
-                    TaughtAppsRepository.add(shared.app)
-                }
-                DiscoveryRepository.addApproved(shared.entries)
-                shared.customButtons.forEach { CustomButtonsRepository.add(shared.app.packageName, it) }
-            }
-            shared != null
-        },
-        onContributeApp = contribution::contribute,
-        onContributeAll = { contribution.contributeAll(baseConfigs.map { it.packageName }) },
         contributeOffer = contribution.offerPkg?.let { taughtNames[it] ?: DefaultConfigs.displayName(it) },
-        onContributeOfferSend = contribution::sendOffer,
-        onContributeOfferDismiss = contribution::dismissOffer,
-        onTeachApp = { pkg -> TeachModeRepository.arm(pkg) },
-        onTeachCancel = { TeachModeRepository.disarm() },
-        onTeachPick = { key -> teachPickKey = key },
-        onCustomButtonToggle = CustomButtonsRepository::setEnabled,
-        onCustomButtonRemove = CustomButtonsRepository::remove,
+        screenCallbacks = SettingsScreenCallbacks(
+            onMasterToggle = SettingsRepository::setMaster,
+            onOpenAccessibilitySettings = onOpenAccessibilitySettings,
+            onDiscoveryToggle = SettingsRepository::setDiscoverySuggestions,
+            onApproveSuggestion = { key ->
+                val pkg = DiscoveryRepository.pending.value.firstOrNull { it.key == key }?.packageName
+                DiscoveryRepository.approve(key)
+                contribution.offerFor(pkg)
+            },
+            onDismissSuggestion = DiscoveryRepository::dismiss,
+            onAddApp = { pkg, name -> TaughtAppsRepository.add(TaughtApp(pkg, name)) },
+            onLoadInstalledApps = {
+                val taken = baseConfigs.map { it.packageName }.toSet() + context.packageName
+                pickerScope.launch {
+                    val result = withContext(Dispatchers.IO) {
+                        provider.launchableApps(exclude = taken).map { InstalledAppUi(it.packageName, it.displayName) }
+                    }
+                    installed = result
+                }
+            },
+            onImportApp = { json ->
+                val shared = TaughtAppPort.parse(json)
+                if (shared != null) {
+                    // Built-ins must not become "taught": that would render them
+                    // removable, and removing would wipe their toggles and config.
+                    if (DefaultConfigs.forPackage(shared.app.packageName) == null) {
+                        TaughtAppsRepository.add(shared.app)
+                    }
+                    DiscoveryRepository.addApproved(shared.entries)
+                    shared.customButtons.forEach { CustomButtonsRepository.add(shared.app.packageName, it) }
+                }
+                shared != null
+            },
+            onContributeAll = { contribution.contributeAll(baseConfigs.map { it.packageName }) },
+            onContributeOfferSend = contribution::sendOffer,
+            onContributeOfferDismiss = contribution::dismissOffer,
+            onTeachCancel = { TeachModeRepository.disarm() },
+            onTeachPick = { key -> teachPickKey = key },
+        ),
+        appCallbacks = AppCardCallbacks(
+            onEnabledToggle = SettingsRepository::setAppEnabled,
+            onFeatureToggle = SettingsRepository::setFeature,
+            onRemove = TaughtAppsRepository::remove,
+            onExport = { pkg ->
+                val app = taughtApps.firstOrNull { it.packageName == pkg } ?: TaughtApp(pkg, DefaultConfigs.displayName(pkg))
+                val json = TaughtAppPort.export(app, DiscoveryRepository.approvedForPackage(pkg), customButtonsMap[pkg] ?: emptyList())
+                val send = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_SUBJECT, "SkipperKit config: ${app.displayName}")
+                    putExtra(Intent.EXTRA_TEXT, json)
+                }
+                context.startActivity(Intent.createChooser(send, "Share ${app.displayName} config"))
+            },
+            onContribute = contribution::contribute,
+            onTeach = { pkg -> TeachModeRepository.arm(pkg) },
+            onCustomButtonToggle = CustomButtonsRepository::setEnabled,
+            onCustomButtonRemove = CustomButtonsRepository::remove,
+        ),
     )
 
     contribution.consentPayloads?.let { payloads ->

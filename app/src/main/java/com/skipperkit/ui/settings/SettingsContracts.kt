@@ -1,5 +1,7 @@
 package com.skipperkit.ui.settings
 
+import com.skipperkit.settings.AppFeature
+
 /* ── Data contract ─────────────────────────────────────────────────────── */
 
 data class ServiceStatus(
@@ -51,4 +53,43 @@ data class SettingsUiState(
     val installedApps: List<InstalledAppUi> = emptyList(),
     val teachArmedPackage: String? = null,
     val teachCandidates: List<TeachCandidateUi> = emptyList(),
+)
+
+/* ── Callback contracts ────────────────────────────────────────────────────
+ * Grouped so the screen and app card take a handful of value objects instead
+ * of ~20 loose lambda parameters. Every callback defaults to a no-op so
+ * previews and partial call sites stay terse.
+ */
+
+/** Per-app actions an [AppCard] invokes; every one receives the app's packageName. */
+data class AppCardCallbacks(
+    val onEnabledToggle: (packageName: String, Boolean) -> Unit = { _, _ -> },
+    val onFeatureToggle: (packageName: String, AppFeature, Boolean) -> Unit = { _, _, _ -> },
+    val onRemove: (packageName: String) -> Unit = {},
+    val onExport: (packageName: String) -> Unit = {},
+    val onContribute: (packageName: String) -> Unit = {},
+    val onTeach: (packageName: String) -> Unit = {},
+    val onCustomButtonToggle: (packageName: String, key: String, Boolean) -> Unit = { _, _, _ -> },
+    val onCustomButtonRemove: (packageName: String, key: String) -> Unit = { _, _ -> },
+)
+
+/**
+ * Screen-level actions not owned by a specific app card. Includes the teach
+ * SESSION callbacks (cancel/pick): they act on the single armed-teach state the
+ * screen holds, not on any one app, even though the card renders their controls.
+ */
+data class SettingsScreenCallbacks(
+    val onMasterToggle: (Boolean) -> Unit = {},
+    val onOpenAccessibilitySettings: () -> Unit = {},
+    val onDiscoveryToggle: (Boolean) -> Unit = {},
+    val onApproveSuggestion: (key: String) -> Unit = {},
+    val onDismissSuggestion: (key: String) -> Unit = {},
+    val onAddApp: (packageName: String, displayName: String) -> Unit = { _, _ -> },
+    val onLoadInstalledApps: () -> Unit = {},
+    val onImportApp: (json: String) -> Boolean = { false },
+    val onContributeAll: () -> Unit = {},
+    val onContributeOfferSend: () -> Unit = {},
+    val onContributeOfferDismiss: () -> Unit = {},
+    val onTeachCancel: () -> Unit = {},
+    val onTeachPick: (candidateKey: String) -> Unit = {},
 )

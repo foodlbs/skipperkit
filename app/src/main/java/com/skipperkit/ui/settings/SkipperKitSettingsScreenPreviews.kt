@@ -39,10 +39,6 @@ private fun SettingsScreenOffPreview() {
                     ),
                     apps = sampleApps,
                 ),
-                onMasterToggle = {},
-                onAppEnabledToggle = { _, _ -> },
-                onFeatureToggle = { _, _, _ -> },
-                onOpenAccessibilitySettings = {},
             )
         }
     }
@@ -64,10 +60,6 @@ private fun SettingsScreenOnPreview() {
                     ),
                     apps = sampleApps,
                 ),
-                onMasterToggle = {},
-                onAppEnabledToggle = { _, _ -> },
-                onFeatureToggle = { _, _, _ -> },
-                onOpenAccessibilitySettings = {},
             )
         }
     }
@@ -89,10 +81,6 @@ private fun SettingsScreenLightPreview() {
                     ),
                     apps = sampleApps,
                 ),
-                onMasterToggle = {},
-                onAppEnabledToggle = { _, _ -> },
-                onFeatureToggle = { _, _, _ -> },
-                onOpenAccessibilitySettings = {},
             )
         }
     }
