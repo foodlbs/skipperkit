@@ -22,17 +22,27 @@ content for its scoped apps) and can dispatch taps, the areas of most interest a
 
 ## Remote config signing
 
-The remote config is only applied when its detached signature verifies against
-the maintainer public key bundled in the app (`config/ConfigSignature.kt` —
-ECDSA P-256 over the exact published bytes, fetched from `<configUrl>.sig`).
-A missing or invalid signature is logged and ignored; the app falls back to
-its cached, then bundled identifiers. Note the rollout consequence: builds
-with verification enabled ignore remote updates entirely until a `.sig` is
-published alongside `config.json` — bundled identifiers keep working, so this
-degrades gracefully rather than breaking. The private key is handled like the
-release keystore: a local gitignored file (`config-signing-key.pem`) or a CI
-secret, never committed. Sign a payload with `tools/sign-config.sh`. Forks
-must generate their own keypair and replace `PUBLIC_KEY_B64`.
+The remote config is only applied when it passes the signing gate
+(`config/RemoteConfigGate.kt`): a detached signature must be present, verify
+against the maintainer public key bundled in the app (`config/ConfigSignature.kt`
+— ECDSA P-256 over the exact published bytes, fetched from `<configUrl>.sig`),
+and carry a `version` no older than the last applied config. The gate runs on
+**both** the freshly fetched config and the on-disk cache at every startup, so
+the invariant holds continuously — a cache poisoned before signing shipped (or
+by a local attacker) is never trusted and self-heals on the next verified fetch,
+and an attacker who controls the host cannot roll the app back to an older
+validly-signed config (the `version` lives inside the signed bytes). A missing,
+invalid, or stale-version signature is logged and ignored; the app falls back to
+its cached (if still valid), then bundled identifiers.
+
+Note the rollout consequence: builds with verification enabled ignore remote
+updates entirely until a `.sig` is published alongside `config.json` — bundled
+identifiers keep working, so this degrades gracefully rather than breaking.
+**Publish the `.sig` to the config repo before releasing a verifying build.**
+The private key is handled like the release keystore: a local gitignored file
+(`config-signing-key.pem`) or a CI secret, never committed. Sign a payload with
+`tools/sign-config.sh`. Forks must generate their own keypair and replace
+`PUBLIC_KEY_B64`.
 
 ## Scope reminder
 
