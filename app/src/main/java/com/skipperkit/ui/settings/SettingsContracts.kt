@@ -61,7 +61,7 @@ data class SettingsUiState(
  * previews and partial call sites stay terse.
  */
 
-/** Everything an [AppCard] can invoke. Package name is passed back on each. */
+/** Per-app actions an [AppCard] invokes; every one receives the app's packageName. */
 data class AppCardCallbacks(
     val onEnabledToggle: (packageName: String, Boolean) -> Unit = { _, _ -> },
     val onFeatureToggle: (packageName: String, AppFeature, Boolean) -> Unit = { _, _, _ -> },
@@ -69,13 +69,15 @@ data class AppCardCallbacks(
     val onExport: (packageName: String) -> Unit = {},
     val onContribute: (packageName: String) -> Unit = {},
     val onTeach: (packageName: String) -> Unit = {},
-    val onTeachCancel: () -> Unit = {},
-    val onTeachPick: (candidateKey: String) -> Unit = {},
     val onCustomButtonToggle: (packageName: String, key: String, Boolean) -> Unit = { _, _, _ -> },
     val onCustomButtonRemove: (packageName: String, key: String) -> Unit = { _, _ -> },
 )
 
-/** Screen-level actions not owned by a specific app card. */
+/**
+ * Screen-level actions not owned by a specific app card. Includes the teach
+ * SESSION callbacks (cancel/pick): they act on the single armed-teach state the
+ * screen holds, not on any one app, even though the card renders their controls.
+ */
 data class SettingsScreenCallbacks(
     val onMasterToggle: (Boolean) -> Unit = {},
     val onOpenAccessibilitySettings: () -> Unit = {},
@@ -88,4 +90,6 @@ data class SettingsScreenCallbacks(
     val onContributeAll: () -> Unit = {},
     val onContributeOfferSend: () -> Unit = {},
     val onContributeOfferDismiss: () -> Unit = {},
+    val onTeachCancel: () -> Unit = {},
+    val onTeachPick: (candidateKey: String) -> Unit = {},
 )

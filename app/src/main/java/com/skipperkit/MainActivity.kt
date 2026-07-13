@@ -135,7 +135,7 @@ private fun SettingsRoute(onOpenAccessibilitySettings: () -> Unit) {
     SkipperKitSettingsScreen(
         state = state,
         contributeOffer = contribution.offerPkg?.let { taughtNames[it] ?: DefaultConfigs.displayName(it) },
-        callbacks = SettingsScreenCallbacks(
+        screenCallbacks = SettingsScreenCallbacks(
             onMasterToggle = SettingsRepository::setMaster,
             onOpenAccessibilitySettings = onOpenAccessibilitySettings,
             onDiscoveryToggle = SettingsRepository::setDiscoverySuggestions,
@@ -171,6 +171,8 @@ private fun SettingsRoute(onOpenAccessibilitySettings: () -> Unit) {
             onContributeAll = { contribution.contributeAll(baseConfigs.map { it.packageName }) },
             onContributeOfferSend = contribution::sendOffer,
             onContributeOfferDismiss = contribution::dismissOffer,
+            onTeachCancel = { TeachModeRepository.disarm() },
+            onTeachPick = { key -> teachPickKey = key },
         ),
         appCallbacks = AppCardCallbacks(
             onEnabledToggle = SettingsRepository::setAppEnabled,
@@ -188,8 +190,6 @@ private fun SettingsRoute(onOpenAccessibilitySettings: () -> Unit) {
             },
             onContribute = contribution::contribute,
             onTeach = { pkg -> TeachModeRepository.arm(pkg) },
-            onTeachCancel = { TeachModeRepository.disarm() },
-            onTeachPick = { key -> teachPickKey = key },
             onCustomButtonToggle = CustomButtonsRepository::setEnabled,
             onCustomButtonRemove = CustomButtonsRepository::remove,
         ),

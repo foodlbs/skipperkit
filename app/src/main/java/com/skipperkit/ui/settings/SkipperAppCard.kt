@@ -49,6 +49,9 @@ internal fun AppCard(
     callbacks: AppCardCallbacks = AppCardCallbacks(),
     teachActive: Boolean = false,
     teachCandidates: List<TeachCandidateUi> = emptyList(),
+    // Teach-session actions the card renders but that act on screen-level state.
+    onTeachCancel: () -> Unit = {},
+    onTeachPick: (candidateKey: String) -> Unit = {},
 ) {
     val cs = MaterialTheme.colorScheme
     val subActive = masterEnabled && app.enabled
@@ -94,7 +97,7 @@ internal fun AppCard(
             modifier = Modifier.padding(start = 10.dp, end = 10.dp),
         ) {
             if (teachActive) {
-                TextButton(onClick = callbacks.onTeachCancel) {
+                TextButton(onClick = onTeachCancel) {
                     Text("Cancel teaching")
                 }
             } else {
@@ -122,7 +125,7 @@ internal fun AppCard(
             TeachSection(
                 displayName = app.displayName,
                 candidates = teachCandidates,
-                onPick = callbacks.onTeachPick,
+                onPick = onTeachPick,
             )
         }
 

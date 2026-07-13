@@ -72,7 +72,7 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun SkipperKitSettingsScreen(
     state: SettingsUiState,
-    callbacks: SettingsScreenCallbacks = SettingsScreenCallbacks(),
+    screenCallbacks: SettingsScreenCallbacks = SettingsScreenCallbacks(),
     appCallbacks: AppCardCallbacks = AppCardCallbacks(),
     contributeOffer: String? = null,
     modifier: Modifier = Modifier,
@@ -101,14 +101,14 @@ fun SkipperKitSettingsScreen(
             item("status") {
                 StatusCard(
                     service = state.service,
-                    onOpenAccessibilitySettings = callbacks.onOpenAccessibilitySettings,
+                    onOpenAccessibilitySettings = screenCallbacks.onOpenAccessibilitySettings,
                 )
             }
 
             item("master") {
                 MasterSwitchCard(
                     checked = state.masterEnabled,
-                    onCheckedChange = callbacks.onMasterToggle,
+                    onCheckedChange = screenCallbacks.onMasterToggle,
                 )
             }
 
@@ -117,8 +117,8 @@ fun SkipperKitSettingsScreen(
                 items(state.suggestions, key = { "sug-${it.key}" }) { suggestion ->
                     SuggestionCard(
                         suggestion = suggestion,
-                        onApprove = { callbacks.onApproveSuggestion(suggestion.key) },
-                        onDismiss = { callbacks.onDismissSuggestion(suggestion.key) },
+                        onApprove = { screenCallbacks.onApproveSuggestion(suggestion.key) },
+                        onDismiss = { screenCallbacks.onDismissSuggestion(suggestion.key) },
                     )
                 }
             }
@@ -127,8 +127,8 @@ fun SkipperKitSettingsScreen(
                 item("contribute-offer") {
                     ContributeOfferCard(
                         appName = contributeOffer,
-                        onSend = callbacks.onContributeOfferSend,
-                        onDismiss = callbacks.onContributeOfferDismiss,
+                        onSend = screenCallbacks.onContributeOfferSend,
+                        onDismiss = screenCallbacks.onContributeOfferDismiss,
                     )
                 }
             }
@@ -138,7 +138,7 @@ fun SkipperKitSettingsScreen(
                     SectionLabel("Apps")
                     Spacer(Modifier.weight(1f))
                     if (state.apps.any { it.contributable }) {
-                        TextButton(onClick = callbacks.onContributeAll) { Text("Contribute all") }
+                        TextButton(onClick = screenCallbacks.onContributeAll) { Text("Contribute all") }
                     }
                 }
             }
@@ -150,15 +150,17 @@ fun SkipperKitSettingsScreen(
                     callbacks = appCallbacks,
                     teachActive = app.packageName == state.teachArmedPackage,
                     teachCandidates = state.teachCandidates,
+                    onTeachCancel = screenCallbacks.onTeachCancel,
+                    onTeachPick = screenCallbacks.onTeachPick,
                 )
             }
 
             item("add-app") {
                 AddAppCard(
                     installed = state.installedApps,
-                    onExpand = callbacks.onLoadInstalledApps,
-                    onPick = callbacks.onAddApp,
-                    onImport = callbacks.onImportApp,
+                    onExpand = screenCallbacks.onLoadInstalledApps,
+                    onPick = screenCallbacks.onAddApp,
+                    onImport = screenCallbacks.onImportApp,
                 )
             }
 
@@ -168,7 +170,7 @@ fun SkipperKitSettingsScreen(
                     title = "Suggest new skip buttons",
                     subtitle = "Notice skip buttons SkipperKit isn't configured for and offer to use them",
                     checked = state.discoverySuggestionsEnabled,
-                    onCheckedChange = callbacks.onDiscoveryToggle,
+                    onCheckedChange = screenCallbacks.onDiscoveryToggle,
                 )
             }
         }
