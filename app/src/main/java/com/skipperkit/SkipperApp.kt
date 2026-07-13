@@ -4,6 +4,7 @@ import android.app.Application
 import android.util.Log
 import com.skipperkit.config.ConfigRepository
 import com.skipperkit.config.DefaultConfigs
+import com.skipperkit.config.RemoteConfigGate
 import com.skipperkit.config.RemoteConfigParser
 import com.skipperkit.config.RemoteConfigSync
 import com.skipperkit.data.SettingsStore
@@ -15,6 +16,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import org.json.JSONObject
 
 /**
  * Process entry point (Phase 6). On startup, in this order:
@@ -100,23 +102,57 @@ class SkipperApp : Application() {
                 }
             }
 
-            // 6. Apply cached remote config, if any.
+            // 6. Apply cached remote config, if any — but only if it still passes
+            //    the signing gate (signature present, verifies, version not older
+            //    than the last applied). This holds the signing invariant at every
+            //    startup, not just on live fetch: a cache poisoned before signing
+            //    shipped, or by a local attacker, is never trusted, and self-heals
+            //    on the next verified fetch. The floor is the cache's own version,
+            //    so the gate here is really re-verifying the signature.
+            val versionFloor = runCatching { store.remoteConfigVersion() }.getOrDefault(0)
             runCatching { store.cachedRemoteConfigJson() }.getOrNull()?.let { cached ->
-                runCatching { RemoteConfigParser.parse(cached) }
-                    .getOrNull()
-                    ?.let { ConfigRepository.applyRemote(it) }
+                val cachedSig = runCatching { store.cachedRemoteConfigSig() }.getOrNull()
+                if (RemoteConfigGate.accepts(cached.toByteArray(Charsets.UTF_8), cachedSig, versionFloor, versionFloor)) {
+                    runCatching { RemoteConfigParser.parse(cached) }
+                        .getOrNull()
+                        ?.let { ConfigRepository.applyRemote(it) }
+                } else {
+                    Log.w(TAG, "Cached remote config unsigned/invalid; not applying")
+                }
             }
 
-            // 7. Fetch fresh; cache + apply only on a clean parse.
+            // 7. Fetch fresh; verify its detached signature and reject a rolled-back
+            //    (older-versioned) config, then cache + apply only on a clean parse.
+            //    A missing/invalid signature or a stale version is non-fatal: the
+            //    cached/bundled config stays in effect. The signature covers the
+            //    published bytes; the fetch's UTF-8 decode/re-encode is byte-
+            //    identical for valid UTF-8 (anything else fails verification, which
+            //    is the correct outcome). The version integer lives inside the
+            //    signed bytes, so it can't be altered without breaking the signature.
             val url = runCatching { store.remoteConfigUrl() }.getOrNull()
             if (url != null) {
-                RemoteConfigSync.fetch(url)?.let { fresh ->
-                    val parsed = runCatching { RemoteConfigParser.parse(fresh) }.getOrNull()
-                    if (!parsed.isNullOrEmpty()) {
-                        ConfigRepository.applyRemote(parsed)
-                        runCatching { store.saveRemoteConfigJson(fresh) }
-                            .onFailure { Log.w(TAG, "Failed to cache remote config", it) }
-                        Log.i(TAG, "Applied remote config (${parsed.size} apps)")
+                val fresh = RemoteConfigSync.fetch(url)
+                val sig = if (fresh != null) RemoteConfigSync.fetch("$url.sig") else null
+                val version = fresh?.let { runCatching { JSONObject(it).optInt("version", 0) }.getOrDefault(0) } ?: 0
+                when {
+                    fresh == null -> Unit
+                    sig == null ->
+                        Log.w(TAG, "Remote config signature missing; ignoring update")
+                    !RemoteConfigGate.accepts(fresh.toByteArray(Charsets.UTF_8), sig, version, versionFloor) -> {
+                        if (version < versionFloor) {
+                            Log.w(TAG, "Remote config version $version < applied $versionFloor; ignoring (rollback?)")
+                        } else {
+                            Log.w(TAG, "Remote config signature INVALID; ignoring update")
+                        }
+                    }
+                    else -> {
+                        val parsed = runCatching { RemoteConfigParser.parse(fresh) }.getOrNull()
+                        if (!parsed.isNullOrEmpty()) {
+                            ConfigRepository.applyRemote(parsed)
+                            runCatching { store.saveRemoteConfig(fresh, sig, version) }
+                                .onFailure { Log.w(TAG, "Failed to cache remote config", it) }
+                            Log.i(TAG, "Applied signed remote config v$version (${parsed.size} apps)")
+                        }
                     }
                 }
             }

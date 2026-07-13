@@ -3,6 +3,7 @@ package com.skipperkit.data
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.skipperkit.config.CustomButton
@@ -54,8 +55,25 @@ class SettingsStore(private val context: Context) {
     suspend fun cachedRemoteConfigJson(): String? =
         context.dataStore.data.first()[REMOTE_CONFIG_JSON]
 
-    suspend fun saveRemoteConfigJson(json: String) {
-        context.dataStore.edit { it[REMOTE_CONFIG_JSON] = json }
+    /** Detached signature stored with the cached config; null for pre-signing caches. */
+    suspend fun cachedRemoteConfigSig(): String? =
+        context.dataStore.data.first()[REMOTE_CONFIG_SIG]
+
+    /** Version of the last applied config; the floor a fresh config must meet. */
+    suspend fun remoteConfigVersion(): Int =
+        context.dataStore.data.first()[REMOTE_CONFIG_VERSION] ?: 0
+
+    /**
+     * Cache a verified config atomically with its signature and version, so the
+     * three can never drift apart (a torn write must not leave JSON without its
+     * sig, which the gate would then reject on next startup).
+     */
+    suspend fun saveRemoteConfig(json: String, sig: String, version: Int) {
+        context.dataStore.edit {
+            it[REMOTE_CONFIG_JSON] = json
+            it[REMOTE_CONFIG_SIG] = sig
+            it[REMOTE_CONFIG_VERSION] = version
+        }
     }
 
     suspend fun remoteConfigUrl(): String =
@@ -166,6 +184,8 @@ class SettingsStore(private val context: Context) {
         private val MASTER_ENABLED = booleanPreferencesKey("master_enabled")
         private val DISCOVERY_SUGGESTIONS = booleanPreferencesKey("discovery_suggestions")
         private val REMOTE_CONFIG_JSON = stringPreferencesKey("remote_config_json")
+        private val REMOTE_CONFIG_SIG = stringPreferencesKey("remote_config_sig")
+        private val REMOTE_CONFIG_VERSION = intPreferencesKey("remote_config_version")
         private val REMOTE_CONFIG_URL = stringPreferencesKey("remote_config_url")
         private val DISCOVERY_APPROVED = stringPreferencesKey("discovery_approved")
         private val DISCOVERY_DISMISSED = stringPreferencesKey("discovery_dismissed")
