@@ -65,6 +65,9 @@ text (e.g. `SKIP INTRO`) is kept only as a case-insensitive fallback.
 **SkipperKit therefore uses no `MediaProjection`, no screenshots, no OCR, no image
 recognition, no ML vision, no root, and no ADB automation.**
 
+> No on-device LLM either — see [docs/on-device-llm.md](docs/on-device-llm.md) for
+> why Gemma and similar models are the wrong fit for a background button-tapper.
+
 ---
 
 ## Supported apps
