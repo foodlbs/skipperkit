@@ -129,7 +129,7 @@ class SkipperApp : Application() {
             //    identical for valid UTF-8 (anything else fails verification, which
             //    is the correct outcome). The version integer lives inside the
             //    signed bytes, so it can't be altered without breaking the signature.
-            val url = runCatching { store.remoteConfigUrl() }.getOrNull()
+            val url: String? = SettingsStore.DEFAULT_REMOTE_CONFIG_URL
             if (url != null) {
                 val fresh = RemoteConfigSync.fetch(url)
                 val sig = if (fresh != null) RemoteConfigSync.fetch("$url.sig") else null

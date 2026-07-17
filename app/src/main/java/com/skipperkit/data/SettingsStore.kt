@@ -76,9 +76,6 @@ class SettingsStore(private val context: Context) {
         }
     }
 
-    suspend fun remoteConfigUrl(): String =
-        context.dataStore.data.first()[REMOTE_CONFIG_URL] ?: DEFAULT_REMOTE_CONFIG_URL
-
     suspend fun contributionConsent(): Boolean =
         context.dataStore.data.first()[CONTRIBUTION_CONSENT] ?: false
 
@@ -186,7 +183,6 @@ class SettingsStore(private val context: Context) {
         private val REMOTE_CONFIG_JSON = stringPreferencesKey("remote_config_json")
         private val REMOTE_CONFIG_SIG = stringPreferencesKey("remote_config_sig")
         private val REMOTE_CONFIG_VERSION = intPreferencesKey("remote_config_version")
-        private val REMOTE_CONFIG_URL = stringPreferencesKey("remote_config_url")
         private val DISCOVERY_APPROVED = stringPreferencesKey("discovery_approved")
         private val DISCOVERY_DISMISSED = stringPreferencesKey("discovery_dismissed")
         private val TAUGHT_APPS = stringPreferencesKey("taught_apps")
