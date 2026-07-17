@@ -145,24 +145,13 @@ adb install -r app-debug.apk
 
 ### Building a signed release
 
-Release signing reads from a **gitignored** `keystore.properties` at the repo root —
-no keystore or secret is ever committed. Create a keystore and the properties file:
+See [SECURITY.md](SECURITY.md) for keystore setup and rotation instructions.
 
 ```bash
-keytool -genkey -v -keystore skipperkit-release.jks \
-  -keyalg RSA -keysize 2048 -validity 10000 -alias skipperkit
+./gradlew assembleRelease
 ```
 
-```properties
-# keystore.properties (do not commit)
-storeFile=skipperkit-release.jks
-storePassword=********
-keyAlias=skipperkit
-keyPassword=********
-```
-
-Then `./gradlew assembleRelease`. If `keystore.properties` is absent, the
-release APK is simply built unsigned.
+If `keystore.properties` is absent, the release APK is built unsigned.
 
 ### Continuous integration & releases
 

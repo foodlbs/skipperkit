@@ -88,3 +88,58 @@ generating a new pair, updating `PUBLIC_KEY_B64` in
 `app/src/main/java/com/skipperkit/config/ConfigSignature.kt`, cutting a
 new signed release, and publishing a new signed `config.json.sig` from
 the new key.
+
+## Release keystore rotation (maintainer runbook)
+
+Symptoms that require rotation: password observed in shell history, CI
+log, clipboard capture, or a screenshot; laptop backup to an unencrypted
+disk; loss of exclusive access to the machine holding the JKS.
+
+### Generate a fresh keystore
+
+```bash
+mkdir -p ~/.config/skipperkit/release
+STORE_PASS=$(openssl rand -hex 24)
+KEY_PASS=$(openssl rand -hex 24)   # independent from STORE_PASS
+
+keytool -genkey -v \
+  -keystore ~/.config/skipperkit/release/skipperkit-release.jks \
+  -keyalg RSA -keysize 2048 -validity 10000 -alias skipperkit \
+  -storepass "$STORE_PASS" -keypass "$KEY_PASS"
+
+# Store both passwords in Keychain:
+security add-generic-password -a "$USER" -s "skipperkit-release-store" -w "$STORE_PASS"
+security add-generic-password -a "$USER" -s "skipperkit-release-key"   -w "$KEY_PASS"
+```
+
+### Point the build at the relocated keystore
+
+Create `keystore.properties` in the repo root (still gitignored) with:
+
+```properties
+storeFile=/Users/YOU/.config/skipperkit/release/skipperkit-release.jks
+storePassword=<from Keychain: skipperkit-release-store>
+keyPassword=<from Keychain: skipperkit-release-key>
+keyAlias=skipperkit
+```
+
+The `keystore.properties` file itself must never contain the plaintext
+passwords when copied off-machine. Prefer a helper script that reads
+Keychain and writes the file just before `gradle assembleRelease`, then
+deletes it (mirrors the CI cleanup pattern).
+
+### Update GitHub Actions secrets
+
+For `RELEASE_KEYSTORE_B64`, `RELEASE_KEYSTORE_PASSWORD`,
+`RELEASE_KEY_PASSWORD`, run in the SkipperKit repo settings:
+
+```bash
+gh secret set RELEASE_KEYSTORE_B64 -b "$(base64 -i ~/.config/skipperkit/release/skipperkit-release.jks)"
+gh secret set RELEASE_KEYSTORE_PASSWORD -b "$STORE_PASS"
+gh secret set RELEASE_KEY_PASSWORD -b "$KEY_PASS"
+```
+
+Note: any released APK signed with the old key remains valid on
+installed devices; upgrades to APKs signed with the new key will be
+rejected by Android's package installer. Communicate this in release
+notes if rotation is done post-launch.
