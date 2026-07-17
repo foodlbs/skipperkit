@@ -19,6 +19,16 @@ import kotlinx.coroutines.launch
 import org.json.JSONObject
 
 /**
+ * Insert `.sig` into a URL just before the first `?` or `#`, so query
+ * strings and fragments survive. Falls through to appending `.sig` for
+ * a plain path.
+ */
+internal fun deriveSigUrl(url: String): String {
+    val cut = url.indexOfAny(charArrayOf('?', '#'))
+    return if (cut < 0) "$url.sig" else url.substring(0, cut) + ".sig" + url.substring(cut)
+}
+
+/**
  * Process entry point (Phase 6). On startup, in this order:
  *   1. restore persisted state from DataStore (taught apps, buttons, toggles, discoveries),
  *   2. wire persistence listeners and start the settings-persist collector,
@@ -132,7 +142,7 @@ class SkipperApp : Application() {
             val url: String? = SettingsStore.DEFAULT_REMOTE_CONFIG_URL
             if (url != null) {
                 val fresh = RemoteConfigSync.fetch(url)
-                val sig = if (fresh != null) RemoteConfigSync.fetch("$url.sig") else null
+                val sig = if (fresh != null) RemoteConfigSync.fetch(deriveSigUrl(url)) else null
                 val version = fresh?.let { runCatching { JSONObject(it).optInt("version", 0) }.getOrDefault(0) } ?: 0
                 when {
                     fresh == null -> Unit
