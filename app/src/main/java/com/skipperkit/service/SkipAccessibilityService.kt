@@ -46,6 +46,7 @@ class SkipAccessibilityService : AccessibilityService() {
 
     private var worker: HandlerThread? = null
     private var workerHandler: Handler? = null
+    private var safeWorker: SafeHandler? = null
 
     private var inspector: NodeInspector? = null
 
@@ -64,6 +65,11 @@ class SkipAccessibilityService : AccessibilityService() {
             it.start()
             workerHandler = Handler(it.looper)
         }
+        safeWorker = SafeHandler(
+            isAlive = { worker?.isAlive == true },
+            handler = { r -> workerHandler?.post(r) ?: false },
+            onDeadPost = { Log.e(TAG, "Worker handler dropped post for $it — worker looper died") },
+        )
         if (BuildConfig.DEBUG_NODE_INSPECTOR) {
             inspector = NodeInspector()
         }
@@ -87,7 +93,7 @@ class SkipAccessibilityService : AccessibilityService() {
         if (packageName !in scopedPackages) return
 
         ServiceRuntime.recordActivity(System.currentTimeMillis())
-        workerHandler?.post { runEngine(packageName) }
+        safeWorker?.tryPost("runEngine:$packageName") { runEngine(packageName) }
         inspector?.requestDump { rootInActiveWindow }
     }
 
@@ -97,7 +103,7 @@ class SkipAccessibilityService : AccessibilityService() {
         // Engine state lives on the worker thread; evict debounce entries there.
         // The handler is non-null for the whole connected lifetime; ?. only skips
         // in the destroy-race window where eviction no longer matters.
-        workerHandler?.post { engine.retainPackages(packages) }
+        safeWorker?.tryPost("applyScope") { engine.retainPackages(packages) }
         val info = serviceInfo ?: run { Log.w(TAG, "applyScope: serviceInfo null"); return }
         info.packageNames = packages.toTypedArray()
         serviceInfo = info
@@ -248,6 +254,7 @@ class SkipAccessibilityService : AccessibilityService() {
         inspector?.shutdown()
         inspector = null
         worker?.quitSafely()
+        safeWorker = null
         worker = null
         workerHandler = null
         super.onDestroy()
