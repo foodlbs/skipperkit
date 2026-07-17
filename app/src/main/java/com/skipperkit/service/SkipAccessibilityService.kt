@@ -83,10 +83,15 @@ class SkipAccessibilityService : AccessibilityService() {
         applyScope()
         scopeWatcher.launch {
             TaughtAppsRepository.taughtApps.collect {
-                // serviceInfo get/set is only reliable on the main thread; a
-                // background read can return null and silently drop the newly
-                // taught app from the event filter.
-                withContext(Dispatchers.Main) { applyScope() }
+                try {
+                    // serviceInfo get/set is only reliable on the main thread; a
+                    // background read can return null and silently drop the newly
+                    // taught app from the event filter.
+                    withContext(Dispatchers.Main) { applyScope() }
+                } catch (t: Throwable) {
+                    if (t is kotlinx.coroutines.CancellationException) throw t
+                    Log.e(TAG, "applyScope failed; collector continues", t)
+                }
             }
         }
         Log.i(TAG, "Service connected (inspector=${inspector != null})")
