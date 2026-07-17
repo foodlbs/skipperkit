@@ -103,8 +103,20 @@ class SkipAccessibilityService : AccessibilityService() {
         val packageName = event.packageName?.toString() ?: return
         if (packageName !in scopedPackages) return
 
+        if (BuildConfig.PERF_INSTRUMENTATION) InstrumentationCounters.recordEvent()
         ServiceRuntime.recordActivity(System.currentTimeMillis())
-        safeWorker?.tryPost("runEngine:$packageName") { runEngine(packageName) }
+        if (BuildConfig.PERF_INSTRUMENTATION) InstrumentationCounters.enqueued()
+        safeWorker?.tryPost("runEngine:$packageName") {
+            try {
+                if (BuildConfig.PERF_INSTRUMENTATION) {
+                    InstrumentationCounters.tracePass("SkipEngine/pass") { runEngine(packageName) }
+                } else {
+                    runEngine(packageName)
+                }
+            } finally {
+                if (BuildConfig.PERF_INSTRUMENTATION) InstrumentationCounters.dequeued()
+            }
+        }
         inspector?.requestDump { rootInActiveWindow }
     }
 
