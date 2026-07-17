@@ -14,7 +14,7 @@ import kotlinx.coroutines.flow.asStateFlow
  */
 object ConfigRepository {
 
-    private var remoteOverride: List<AppConfig> = emptyList()
+    private var remoteState: RemoteState = RemoteState.NotFetched
     private var discovered: List<DiscoveredEntry> = emptyList()
     private var taughtPackages: List<String> = emptyList()
     private var customButtons: Map<String, List<CustomButton>> = emptyMap()
@@ -28,8 +28,11 @@ object ConfigRepository {
     /** Overlay a remote/cached config; empty input is ignored (a failed fetch can't blank configs). */
     @Synchronized
     fun applyRemote(remote: List<AppConfig>) {
+        // Guard kept intentionally: an empty (but validly-signed) remote response must not
+        // replace a prior non-empty override with bundled — a failed/empty fetch never blanks
+        // existing config.
         if (remote.isEmpty()) return
-        remoteOverride = remote
+        remoteState = RemoteState.Fetched(remote)
         recompute()
     }
 
@@ -58,17 +61,17 @@ object ConfigRepository {
     private fun recompute() {
         _configs.value = ConfigMerge.merge(
             bundled = DefaultConfigs.ALL,
-            remoteOverride = remoteOverride,
+            remote = remoteState,
             discovered = discovered,
             taughtPackages = taughtPackages,
             customButtons = customButtons,
         )
     }
 
-    /** Test hook: drop any applied remote override (applyRemote ignores empty input by design). */
+    /** Test hook: reset remote state to NotFetched, reverting to bundled configs. */
     @Synchronized
     internal fun clearRemoteForTest() {
-        remoteOverride = emptyList()
+        remoteState = RemoteState.NotFetched
         recompute()
     }
 }

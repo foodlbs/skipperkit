@@ -13,12 +13,31 @@ class ConfigMergeTest {
         val bundled = listOf(DefaultConfigs.NETFLIX)
         val merged = ConfigMerge.merge(
             bundled = bundled,
-            remoteOverride = emptyList(),
+            remote = RemoteState.NotFetched,
             discovered = emptyList(),
             taughtPackages = emptyList(),
             customButtons = emptyMap(),
         )
         assertEquals(bundled.map { it.packageName }, merged.map { it.packageName })
+    }
+
+    @Test fun `Fetched(emptyList) yields same result as NotFetched`() {
+        val bundled = listOf(DefaultConfigs.NETFLIX)
+        val withNotFetched = ConfigMerge.merge(
+            bundled = bundled,
+            remote = RemoteState.NotFetched,
+            discovered = emptyList(),
+            taughtPackages = emptyList(),
+            customButtons = emptyMap(),
+        )
+        val withFetchedEmpty = ConfigMerge.merge(
+            bundled = bundled,
+            remote = RemoteState.Fetched(emptyList()),
+            discovered = emptyList(),
+            taughtPackages = emptyList(),
+            customButtons = emptyMap(),
+        )
+        assertEquals(withNotFetched.map { it.packageName }, withFetchedEmpty.map { it.packageName })
     }
 
     // ── 2. remote override for unknown package is dropped ──────────────────────
@@ -34,7 +53,7 @@ class ConfigMergeTest {
         )
         val merged = ConfigMerge.merge(
             bundled = bundled,
-            remoteOverride = listOf(intruder),
+            remote = RemoteState.Fetched(listOf(intruder)),
             discovered = emptyList(),
             taughtPackages = emptyList(),
             customButtons = emptyMap(),
@@ -50,7 +69,7 @@ class ConfigMergeTest {
         )
         val merged = ConfigMerge.merge(
             bundled = listOf(DefaultConfigs.NETFLIX),
-            remoteOverride = listOf(updated),
+            remote = RemoteState.Fetched(listOf(updated)),
             discovered = emptyList(),
             taughtPackages = emptyList(),
             customButtons = emptyMap(),
@@ -67,7 +86,7 @@ class ConfigMergeTest {
         val pkg = "com.example.taught"
         val merged = ConfigMerge.merge(
             bundled = listOf(DefaultConfigs.NETFLIX),
-            remoteOverride = emptyList(),
+            remote = RemoteState.NotFetched,
             discovered = emptyList(),
             taughtPackages = listOf(pkg),
             customButtons = emptyMap(),
@@ -81,7 +100,7 @@ class ConfigMergeTest {
         val netflix = DefaultConfigs.NETFLIX.packageName
         val merged = ConfigMerge.merge(
             bundled = listOf(DefaultConfigs.NETFLIX),
-            remoteOverride = emptyList(),
+            remote = RemoteState.NotFetched,
             discovered = emptyList(),
             taughtPackages = listOf(netflix),
             customButtons = emptyMap(),
@@ -96,7 +115,7 @@ class ConfigMergeTest {
         val entry = DiscoveredEntry(pkg, SkipTarget.SKIP_INTRO, viewId = null, label = "Skip Intro")
         val merged = ConfigMerge.merge(
             bundled = listOf(DefaultConfigs.NETFLIX),
-            remoteOverride = emptyList(),
+            remote = RemoteState.NotFetched,
             discovered = listOf(entry),
             taughtPackages = listOf(pkg),
             customButtons = emptyMap(),
@@ -115,7 +134,7 @@ class ConfigMergeTest {
         val netflix = DefaultConfigs.NETFLIX.packageName
         val merged = ConfigMerge.merge(
             bundled = listOf(DefaultConfigs.NETFLIX),
-            remoteOverride = emptyList(),
+            remote = RemoteState.NotFetched,
             discovered = emptyList(),
             taughtPackages = emptyList(),
             customButtons = mapOf(netflix to listOf(overrideBtn)),
@@ -135,7 +154,7 @@ class ConfigMergeTest {
         val netflix = DefaultConfigs.NETFLIX.packageName
         val merged = ConfigMerge.merge(
             bundled = listOf(DefaultConfigs.NETFLIX),
-            remoteOverride = emptyList(),
+            remote = RemoteState.NotFetched,
             discovered = emptyList(),
             taughtPackages = emptyList(),
             customButtons = mapOf(netflix to listOf(taught)),
@@ -165,7 +184,7 @@ class ConfigMergeTest {
         val netflix = DefaultConfigs.NETFLIX.packageName
         val merged = ConfigMerge.merge(
             bundled = listOf(DefaultConfigs.NETFLIX),
-            remoteOverride = listOf(remoteWithButtons),
+            remote = RemoteState.Fetched(listOf(remoteWithButtons)),
             discovered = emptyList(),
             taughtPackages = emptyList(),
             customButtons = emptyMap(),

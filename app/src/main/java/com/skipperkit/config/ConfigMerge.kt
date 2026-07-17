@@ -10,12 +10,15 @@ object ConfigMerge {
 
     fun merge(
         bundled: List<AppConfig>,
-        remoteOverride: List<AppConfig>,
+        remote: RemoteState,
         discovered: List<DiscoveredEntry>,
         taughtPackages: List<String>,
         customButtons: Map<String, List<CustomButton>>,
     ): List<AppConfig> {
-        val base = overlayRemote(bundled, remoteOverride, taughtPackages)
+        val base = when (remote) {
+            is RemoteState.NotFetched -> bundled
+            is RemoteState.Fetched -> overlayRemote(bundled, remote.configs, taughtPackages)
+        }
         val withTaught = base + taughtPackages
             .filter { pkg -> base.none { it.packageName == pkg } }
             .map { stubConfig(it) }
@@ -63,7 +66,6 @@ object ConfigMerge {
         remote: List<AppConfig>,
         taught: List<String>,
     ): List<AppConfig> {
-        if (remote.isEmpty()) return bundled
         val remoteByPkg = remote.associateBy { it.packageName }
         val ordered = bundled.map { remoteByPkg[it.packageName] ?: it }
         val taughtExtras = remote.filter { r ->
