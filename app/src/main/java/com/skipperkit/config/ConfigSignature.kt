@@ -1,5 +1,7 @@
 package com.skipperkit.config
 
+import android.util.Log
+import java.security.GeneralSecurityException
 import java.security.KeyFactory
 import java.security.Signature
 import java.security.spec.X509EncodedKeySpec
@@ -24,6 +26,8 @@ import kotlin.io.encoding.ExperimentalEncodingApi
 @OptIn(ExperimentalEncodingApi::class)
 object ConfigSignature {
 
+    private const val TAG = "ConfigSignature"
+
     /** X.509 SubjectPublicKeyInfo, base64 — the skipperkit-config signing key. */
     const val PUBLIC_KEY_B64 =
         "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEYET9iacjaZkB6PtvWWmN9/lmLMZYIabOSKY94P/QG966J37dRzsn/R5ZZbWbSanmszOSnZ0+9M5yD5UEmmv3Vg=="
@@ -43,7 +47,11 @@ object ConfigSignature {
             update(payload)
             verify(Base64.decode(signatureB64.filterNot(Char::isWhitespace)))
         }
-    } catch (t: Throwable) {
+    } catch (t: GeneralSecurityException) {
+        Log.e(TAG, "Signature verification failed", t)
+        false
+    } catch (t: IllegalArgumentException) {
+        Log.e(TAG, "Malformed signature or key encoding", t)
         false
     }
 
