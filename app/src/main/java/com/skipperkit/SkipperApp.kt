@@ -12,6 +12,7 @@ import com.skipperkit.discovery.DiscoveryRepository
 import com.skipperkit.settings.CustomButtonsRepository
 import com.skipperkit.settings.SettingsRepository
 import com.skipperkit.settings.TaughtAppsRepository
+import com.skipperkit.util.catchNonCancelling
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -52,53 +53,69 @@ class SkipperApp : Application() {
             // double-tracked (and "Remove" would wipe its toggles), so silently drop
             // it from the taught list. Its approved discoveries, custom buttons, and
             // toggles are keyed by package and survive untouched.
-            runCatching {
-                val taught = store.loadTaughtApps()
-                    .filterNot { DefaultConfigs.forPackage(it.packageName) != null }
-                TaughtAppsRepository.restore(taught)
-                store.saveTaughtApps(taught)
-            }.onFailure { Log.w(TAG, "Could not load taught apps", it) }
+            catchNonCancelling(
+                block = {
+                    val taught = store.loadTaughtApps()
+                        .filterNot { DefaultConfigs.forPackage(it.packageName) != null }
+                    TaughtAppsRepository.restore(taught)
+                    store.saveTaughtApps(taught)
+                },
+                onFailure = { Log.w(TAG, "Could not load taught apps", it) },
+            )
 
-            runCatching {
-                CustomButtonsRepository.restore(store.loadCustomButtons())
-            }.onFailure { Log.w(TAG, "Could not load custom buttons", it) }
+            catchNonCancelling(
+                block = { CustomButtonsRepository.restore(store.loadCustomButtons()) },
+                onFailure = { Log.w(TAG, "Could not load custom buttons", it) },
+            )
 
             // 2. Load user settings using the current SettingsRepository state (which now includes
             //    taught packages) as defaults, so persisted taught-app toggles are restored.
-            runCatching {
-                SettingsRepository.restore(store.loadUserSettings(SettingsRepository.settings.value))
-            }.onFailure { Log.w(TAG, "Could not load saved settings", it) }
+            catchNonCancelling(
+                block = { SettingsRepository.restore(store.loadUserSettings(SettingsRepository.settings.value)) },
+                onFailure = { Log.w(TAG, "Could not load saved settings", it) },
+            )
 
             // 3. Restore discovery decisions.
-            runCatching {
-                val (approved, dismissed) = store.loadDiscovered()
-                DiscoveryRepository.restore(approved, dismissed)
-            }.onFailure { Log.w(TAG, "Could not load discovery state", it) }
+            catchNonCancelling(
+                block = {
+                    val (approved, dismissed) = store.loadDiscovered()
+                    DiscoveryRepository.restore(approved, dismissed)
+                },
+                onFailure = { Log.w(TAG, "Could not load discovery state", it) },
+            )
 
             // 4. Wire persistence listeners BEFORE any network work, so nothing
             //    mutated from here on can be lost — and never silently.
             TaughtAppsRepository.onChanged = { apps ->
                 scope.launch {
-                    runCatching { store.saveTaughtApps(apps) }
-                        .onFailure { Log.e(TAG, "Failed to persist taught apps", it) }
+                    catchNonCancelling(
+                        block = { store.saveTaughtApps(apps) },
+                        onFailure = { Log.e(TAG, "Failed to persist taught apps", it) },
+                    )
                 }
             }
             CustomButtonsRepository.onChanged = { buttons ->
                 scope.launch {
-                    runCatching { store.saveCustomButtons(buttons) }
-                        .onFailure { Log.e(TAG, "Failed to persist custom buttons", it) }
+                    catchNonCancelling(
+                        block = { store.saveCustomButtons(buttons) },
+                        onFailure = { Log.e(TAG, "Failed to persist custom buttons", it) },
+                    )
                 }
             }
             DiscoveryRepository.onApprovedChanged = { entries ->
                 scope.launch {
-                    runCatching { store.saveApprovedDiscovered(entries) }
-                        .onFailure { Log.e(TAG, "Failed to persist approved discoveries", it) }
+                    catchNonCancelling(
+                        block = { store.saveApprovedDiscovered(entries) },
+                        onFailure = { Log.e(TAG, "Failed to persist approved discoveries", it) },
+                    )
                 }
             }
             DiscoveryRepository.onDismissedChanged = { keys ->
                 scope.launch {
-                    runCatching { store.saveDismissedDiscovered(keys) }
-                        .onFailure { Log.e(TAG, "Failed to persist dismissed discoveries", it) }
+                    catchNonCancelling(
+                        block = { store.saveDismissedDiscovered(keys) },
+                        onFailure = { Log.e(TAG, "Failed to persist dismissed discoveries", it) },
+                    )
                 }
             }
 
@@ -107,8 +124,10 @@ class SkipperApp : Application() {
             //    must not take startup down with it.
             scope.launch {
                 SettingsRepository.settings.collect {
-                    runCatching { store.saveUserSettings(it) }
-                        .onFailure { Log.e(TAG, "Failed to persist settings", it) }
+                    catchNonCancelling(
+                        block = { store.saveUserSettings(it) },
+                        onFailure = { Log.e(TAG, "Failed to persist settings", it) },
+                    )
                 }
             }
 
@@ -119,12 +138,11 @@ class SkipperApp : Application() {
             //    shipped, or by a local attacker, is never trusted, and self-heals
             //    on the next verified fetch. The floor is the cache's own version,
             //    so the gate here is really re-verifying the signature.
-            val versionFloor = runCatching { store.remoteConfigVersion() }.getOrDefault(0)
-            runCatching { store.cachedRemoteConfigJson() }.getOrNull()?.let { cached ->
-                val cachedSig = runCatching { store.cachedRemoteConfigSig() }.getOrNull()
+            val versionFloor = (catchNonCancelling(block = { store.remoteConfigVersion() }, onFailure = {}) ?: 0)
+            catchNonCancelling(block = { store.cachedRemoteConfigJson() }, onFailure = {})?.let { cached ->
+                val cachedSig = catchNonCancelling(block = { store.cachedRemoteConfigSig() }, onFailure = {})
                 if (RemoteConfigGate.accepts(cached.toByteArray(Charsets.UTF_8), cachedSig, versionFloor, versionFloor)) {
-                    runCatching { RemoteConfigParser.parse(cached) }
-                        .getOrNull()
+                    catchNonCancelling(block = { RemoteConfigParser.parse(cached) }, onFailure = {})
                         ?.let { ConfigRepository.applyRemote(it) }
                 } else {
                     Log.w(TAG, "Cached remote config unsigned/invalid; not applying")
@@ -143,7 +161,7 @@ class SkipperApp : Application() {
             if (url != null) {
                 val fresh = RemoteConfigSync.fetch(url)
                 val sig = if (fresh != null) RemoteConfigSync.fetch(deriveSigUrl(url)) else null
-                val version = fresh?.let { runCatching { JSONObject(it).optInt("version", 0) }.getOrDefault(0) } ?: 0
+                val version = fresh?.let { (catchNonCancelling(block = { JSONObject(it).optInt("version", 0) }, onFailure = {}) ?: 0) } ?: 0
                 when {
                     fresh == null -> Unit
                     sig == null ->
@@ -156,11 +174,13 @@ class SkipperApp : Application() {
                         }
                     }
                     else -> {
-                        val parsed = runCatching { RemoteConfigParser.parse(fresh) }.getOrNull()
+                        val parsed = catchNonCancelling(block = { RemoteConfigParser.parse(fresh) }, onFailure = {})
                         if (!parsed.isNullOrEmpty()) {
                             ConfigRepository.applyRemote(parsed)
-                            runCatching { store.saveRemoteConfig(fresh, sig, version) }
-                                .onFailure { Log.w(TAG, "Failed to cache remote config", it) }
+                            catchNonCancelling(
+                                block = { store.saveRemoteConfig(fresh, sig, version) },
+                                onFailure = { Log.w(TAG, "Failed to cache remote config", it) },
+                            )
                             Log.i(TAG, "Applied signed remote config v$version (${parsed.size} apps)")
                         }
                     }
