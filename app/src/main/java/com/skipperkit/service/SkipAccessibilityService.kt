@@ -21,6 +21,7 @@ import com.skipperkit.settings.SettingsRepository
 import com.skipperkit.settings.TaughtAppsRepository
 import com.skipperkit.teach.TeachCandidate
 import com.skipperkit.teach.TeachModeRepository
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -50,7 +51,12 @@ class SkipAccessibilityService : AccessibilityService() {
 
     private var inspector: NodeInspector? = null
 
-    private val scopeWatcher = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val scopeExceptionHandler = CoroutineExceptionHandler { _, t ->
+        Log.e(TAG, "scopeWatcher died", t)
+    }
+    private val scopeWatcher = CoroutineScope(
+        SupervisorJob() + Dispatchers.Default + scopeExceptionHandler,
+    )
 
     @Volatile private var scopedPackages: Set<String> = BASELINE_PACKAGES
 
