@@ -36,11 +36,16 @@ import org.json.JSONObject
  */
 object RemoteConfigParser {
 
+    private const val MAX_MATCHER_STRING = 256
+    private const val MAX_MATCHER_LIST = 50
+    private const val MAX_APPS = 50
+
     fun parse(json: String): List<AppConfig> {
         val root = JSONObject(json)
         val apps = root.optJSONArray("apps") ?: return emptyList()
-        val result = ArrayList<AppConfig>(apps.length())
-        for (i in 0 until apps.length()) {
+        val limit = minOf(apps.length(), MAX_APPS)
+        val result = ArrayList<AppConfig>(limit)
+        for (i in 0 until limit) {
             val o = apps.optJSONObject(i) ?: continue
             val packageName = o.optString("packageName").trim()
             if (!isValidPackageName(packageName)) continue
@@ -71,9 +76,10 @@ object RemoteConfigParser {
 
     private fun JSONObject.stringList(key: String): List<String> {
         val arr: JSONArray = optJSONArray(key) ?: return emptyList()
-        val out = ArrayList<String>(arr.length())
-        for (i in 0 until arr.length()) {
-            val s = arr.optString(i, "").trim()
+        val limit = minOf(arr.length(), MAX_MATCHER_LIST)
+        val out = ArrayList<String>(limit)
+        for (i in 0 until limit) {
+            val s = arr.optString(i, "").trim().take(MAX_MATCHER_STRING)
             if (s.isNotEmpty()) out.add(s)
         }
         return out

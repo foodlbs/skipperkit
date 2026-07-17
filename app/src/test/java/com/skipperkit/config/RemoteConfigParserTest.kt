@@ -255,4 +255,55 @@ class RemoteConfigParserTest {
         assertEquals(256, btn.viewIds.single().length)
         assertEquals(256, btn.labels.single().length)
     }
+
+    // ── M-1 / M-2: matcher string + array caps, and apps array cap ───────────
+
+    @Test
+    fun parse_truncatesMatcherStringToMaxLength() {
+        val longLabel = "x".repeat(500)
+        val json = """
+            {"version":1,"apps":[{
+              "packageName":"com.example.app",
+              "skipIntroLabels":["$longLabel"]
+            }]}
+        """.trimIndent()
+
+        val result = RemoteConfigParser.parse(json)
+
+        val labels = result.single().matchers[SkipTarget.SKIP_INTRO]!!.labels
+        assertEquals(1, labels.size)
+        assertEquals(256, labels.single().length)
+    }
+
+    @Test
+    fun parse_capsMatcherArrayAt50Entries() {
+        val labels = (1..100).joinToString(",") { "\"label$it\"" }
+        val json = """
+            {"version":1,"apps":[{
+              "packageName":"com.example.app",
+              "skipIntroLabels":[$labels]
+            }]}
+        """.trimIndent()
+
+        val result = RemoteConfigParser.parse(json)
+
+        val stored = result.single().matchers[SkipTarget.SKIP_INTRO]!!.labels
+        assertEquals(50, stored.size)
+        assertEquals("label1", stored.first())
+        assertEquals("label50", stored.last())
+    }
+
+    @Test
+    fun parse_capsAppsArrayAt50Entries() {
+        val apps = (1..60).joinToString(",") { i ->
+            """{"packageName":"com.example.app$i"}"""
+        }
+        val json = "{\"version\":1,\"apps\":[$apps]}"
+
+        val result = RemoteConfigParser.parse(json)
+
+        assertEquals(50, result.size)
+        assertEquals("com.example.app1", result.first().packageName)
+        assertEquals("com.example.app50", result.last().packageName)
+    }
 }
