@@ -86,6 +86,7 @@ internal fun AppCard(
                 checked = app.enabled,
                 enabled = masterEnabled,
                 onCheckedChange = { callbacks.onEnabledToggle(app.packageName, it) },
+                contentDescription = "Enable ${app.displayName}",
             )
         }
 
@@ -140,6 +141,7 @@ internal fun AppCard(
                         checked = app.skipIntro,
                         enabled = subActive,
                         onCheckedChange = { callbacks.onFeatureToggle(app.packageName, AppFeature.SKIP_INTRO, it) },
+                        contentDescription = "Skip Intro for ${app.displayName}",
                     )
                 }
                 if (app.skipRecapSupported) {
@@ -149,6 +151,7 @@ internal fun AppCard(
                         checked = app.skipRecap,
                         enabled = subActive,
                         onCheckedChange = { callbacks.onFeatureToggle(app.packageName, AppFeature.SKIP_RECAP, it) },
+                        contentDescription = "Skip Recap for ${app.displayName}",
                     )
                 }
                 if (app.autoNextSupported || app.skipIntroSupported || app.skipRecapSupported) {
@@ -162,6 +165,7 @@ internal fun AppCard(
                         checked = app.autoNext && app.autoNextSupported,
                         enabled = subActive && app.autoNextSupported,
                         onCheckedChange = { callbacks.onFeatureToggle(app.packageName, AppFeature.AUTO_NEXT, it) },
+                        contentDescription = "Auto-play Next Episode for ${app.displayName}",
                     )
                 }
                 for (button in app.customButtons) {
@@ -170,6 +174,7 @@ internal fun AppCard(
                         subActive = subActive,
                         onToggle = { callbacks.onCustomButtonToggle(app.packageName, button.key, it) },
                         onRemove = { callbacks.onCustomButtonRemove(app.packageName, button.key) },
+                        contentDescription = "Enable ${button.name} for ${app.displayName}",
                     )
                 }
             }
@@ -242,6 +247,7 @@ private fun FeatureRow(
     checked: Boolean,
     enabled: Boolean,
     onCheckedChange: (Boolean) -> Unit,
+    contentDescription: String,
 ) {
     val cs = MaterialTheme.colorScheme
     Row(
@@ -259,7 +265,7 @@ private fun FeatureRow(
             Text(subtitle, color = cs.onSurfaceVariant, fontSize = 12.5.sp, lineHeight = 16.sp)
         }
         Spacer(Modifier.width(14.dp))
-        SkipperSwitch(checked = checked, enabled = enabled, onCheckedChange = onCheckedChange)
+        SkipperSwitch(checked = checked, enabled = enabled, onCheckedChange = onCheckedChange, contentDescription = contentDescription)
     }
 }
 
