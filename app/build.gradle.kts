@@ -46,7 +46,7 @@ android {
             buildConfigField("boolean", "DISCOVERY_ENGINE", "true")
         }
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
             buildConfigField("boolean", "DEBUG_NODE_INSPECTOR", "false")
             buildConfigField("boolean", "DISCOVERY_ENGINE", "false")
             if (keystorePropsFile.exists()) {

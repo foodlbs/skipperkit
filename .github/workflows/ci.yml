@@ -36,4 +36,4 @@ jobs:
         run: chmod +x ./gradlew
 
       - name: Unit tests, lint, and assemble
-        run: ./gradlew testDebugUnitTest lintDebug assembleDebug --stacktrace
+        run: ./gradlew testDebugUnitTest lintDebug lintRelease assembleDebug assembleRelease --stacktrace
