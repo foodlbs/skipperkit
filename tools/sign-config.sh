@@ -9,6 +9,16 @@
 # against config/ConfigSignature.PUBLIC_KEY_B64.
 set -eu
 CONFIG="$1"
-KEY="${2:-config-signing-key.pem}"
-openssl dgst -sha256 -sign "$KEY" "$CONFIG" | openssl base64 -A > "$CONFIG.sig"
+: "${SKIPPERKIT_SIGNING_KEY:=$HOME/.config/skipperkit/signing/config-signing-key.pem}"
+KEY="${2:-$SKIPPERKIT_SIGNING_KEY}"
+if grep -q "ENCRYPTED" "$KEY" 2>/dev/null; then
+  if [ -z "${SKIPPERKIT_SIGNING_PASSPHRASE:-}" ]; then
+    echo "error: SKIPPERKIT_SIGNING_PASSPHRASE not set and key is encrypted" >&2
+    exit 1
+  fi
+  PASSIN="-passin env:SKIPPERKIT_SIGNING_PASSPHRASE"
+else
+  PASSIN=""
+fi
+openssl dgst -sha256 -sign "$KEY" $PASSIN "$CONFIG" | openssl base64 -A > "$CONFIG.sig"
 echo "Wrote $CONFIG.sig"

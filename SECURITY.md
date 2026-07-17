@@ -51,3 +51,40 @@ plus any app the user explicitly adds) and never captures the screen, runs OCR, 
 analyzes media. Reports that depend on disabling these guarantees are out of scope.
 
 We aim to acknowledge reports within a few days.
+
+## Signing key hygiene (maintainer runbook)
+
+The config signing private key MUST NOT sit unencrypted alongside the
+repository. It is stored at `~/.config/skipperkit/signing/config-signing-key.pem`
+encrypted with a strong passphrase held in the macOS Keychain.
+
+### One-time relocation
+
+```bash
+mkdir -p ~/.config/skipperkit/signing
+mv config-signing-key.pem ~/.config/skipperkit/signing/config-signing-key.pem
+
+# Encrypt in place with AES-256:
+openssl ec -aes256 -in ~/.config/skipperkit/signing/config-signing-key.pem \
+    -out ~/.config/skipperkit/signing/config-signing-key.pem.enc
+mv ~/.config/skipperkit/signing/config-signing-key.pem.enc \
+   ~/.config/skipperkit/signing/config-signing-key.pem
+
+# Store the passphrase in Keychain:
+security add-generic-password -a "$USER" -s "skipperkit-signing-passphrase" -w
+```
+
+### Signing a config
+
+```bash
+SKIPPERKIT_SIGNING_PASSPHRASE=$(security find-generic-password \
+    -a "$USER" -s "skipperkit-signing-passphrase" -w) \
+    tools/sign-config.sh <path/to/config.json>
+```
+
+If the key is ever suspected to be exposed (backup taken to an
+unencrypted disk, laptop stolen, malware discovered), rotate the key by
+generating a new pair, updating `PUBLIC_KEY_B64` in
+`app/src/main/java/com/skipperkit/config/ConfigSignature.kt`, cutting a
+new signed release, and publishing a new signed `config.json.sig` from
+the new key.
