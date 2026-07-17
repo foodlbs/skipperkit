@@ -10,7 +10,6 @@ import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import com.skipperkit.BuildConfig
 import com.skipperkit.config.DefaultConfigs
-import com.skipperkit.config.SkipTarget
 import com.skipperkit.discovery.DiscoveredEntry
 import com.skipperkit.discovery.DiscoveryEngine
 import com.skipperkit.discovery.DiscoveryRepository
@@ -132,14 +131,10 @@ class SkipAccessibilityService : AccessibilityService() {
 
         when (result) {
             is SkipEngine.Result.Clicked -> {
-                val label = if (result.target == SkipTarget.CUSTOM && result.customName != null)
-                    "CUSTOM \"${result.customName}\"" else result.target.toString()
-                Log.i(TAG, "Clicked $label in $packageName")
+                Log.i(TAG, "Clicked ${result.displayLabel} in $packageName")
             }
             is SkipEngine.Result.NeedsGesture -> {
-                val label = if (result.target == SkipTarget.CUSTOM && result.customName != null)
-                    "CUSTOM \"${result.customName}\"" else result.target.toString()
-                Log.i(TAG, "No clickable ancestor for $label; tapping via gesture")
+                Log.i(TAG, "No clickable ancestor for ${result.displayLabel}; tapping via gesture")
                 dispatchTap(result.point)
             }
             is SkipEngine.Result.NoMatch -> maybeRunDiscovery(packageName, view)

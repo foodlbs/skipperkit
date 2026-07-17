@@ -1,6 +1,7 @@
 package com.skipperkit.matching
 
 import com.skipperkit.config.AppConfig
+import com.skipperkit.config.Matcher
 import com.skipperkit.config.SkipTarget
 
 /**
@@ -27,13 +28,13 @@ class SkipEngine(
         /** Nothing on screen matched. */
         data object NoMatch : Result
         /** Matched and clicked via ACTION_CLICK. */
-        data class Clicked(val target: SkipTarget, val customName: String? = null) : Result
+        data class Clicked(val target: SkipTarget, val displayLabel: String) : Result
         /**
          * Matched, but no clickable self-or-ancestor accepted ACTION_CLICK.
          * Carries the on-screen point the service should tap via dispatchGesture.
          * Debounce IS armed on handoff (see below).
          */
-        data class NeedsGesture(val target: SkipTarget, val point: Point, val customName: String? = null) : Result
+        data class NeedsGesture(val target: SkipTarget, val point: Point, val displayLabel: String) : Result
     }
 
     /** Drop debounce state for packages no longer in scope (e.g. removed taught apps). */
@@ -54,7 +55,7 @@ class SkipEngine(
             val clickable = TreeSearch.firstClickableSelfOrAncestor(hit)
             if (clickable != null && clickable.click()) {
                 lastActionUptimeByPackage[packageName] = clock()
-                return Result.Clicked(matcher.target, matcher.customName)
+                return Result.Clicked(matcher.target, labelFor(matcher))
             }
 
             // Fallback: tap the bounds center of the clickable target (or the
@@ -62,10 +63,14 @@ class SkipEngine(
             // at most one gesture per window instead of one per screen update.
             val point = (clickable ?: hit).boundsCenter() ?: return Result.NoMatch
             lastActionUptimeByPackage[packageName] = clock()
-            return Result.NeedsGesture(matcher.target, point, matcher.customName)
+            return Result.NeedsGesture(matcher.target, point, labelFor(matcher))
         }
         return Result.NoMatch
     }
+
+    private fun labelFor(matcher: Matcher): String =
+        if (matcher.target == SkipTarget.CUSTOM && matcher.customName != null)
+            "CUSTOM \"${matcher.customName}\"" else matcher.target.toString()
 
     companion object {
         const val DEFAULT_DEBOUNCE_MS = 1500L

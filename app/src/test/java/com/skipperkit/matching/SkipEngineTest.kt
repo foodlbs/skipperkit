@@ -50,7 +50,7 @@ class SkipEngineTest {
         val now = longArrayOf(10_000)
         val engine = SkipEngine(clock = fixedClock(now))
         val result = engine.onTree(pkg, skipButton(), config())
-        assertEquals(SkipEngine.Result.Clicked(SkipTarget.SKIP_INTRO), result)
+        assertEquals(SkipEngine.Result.Clicked(SkipTarget.SKIP_INTRO, "SKIP_INTRO"), result)
     }
 
     @Test
@@ -207,7 +207,7 @@ class SkipEngineTest {
         )
         val engine = SkipEngine(clock = { 5_000L })
         assertEquals(
-            SkipEngine.Result.Clicked(SkipTarget.NEXT_EPISODE),
+            SkipEngine.Result.Clicked(SkipTarget.NEXT_EPISODE, "NEXT_EPISODE"),
             engine.onTree(pkg, root, primeConfig),
         )
         assertTrue(card.clicked)
@@ -220,7 +220,7 @@ class SkipEngineTest {
         val root = FakeNode(children = listOf(card))
         val engine = SkipEngine(clock = { 0L })
         assertEquals(
-            SkipEngine.Result.Clicked(SkipTarget.NEXT_EPISODE),
+            SkipEngine.Result.Clicked(SkipTarget.NEXT_EPISODE, "NEXT_EPISODE"),
             engine.onTree(pkg, root, config(autoNext = true)),
         )
     }
@@ -239,6 +239,6 @@ class SkipEngineTest {
         val root = FakeNode(children = listOf(dismissNode))
         val engine = SkipEngine(clock = { 0L })
         val result = engine.onTree(pkg, root, customConfig)
-        assertEquals(SkipEngine.Result.Clicked(SkipTarget.CUSTOM, "Dismiss Rating"), result)
+        assertEquals(SkipEngine.Result.Clicked(SkipTarget.CUSTOM, "CUSTOM \"Dismiss Rating\""), result)
     }
 }
