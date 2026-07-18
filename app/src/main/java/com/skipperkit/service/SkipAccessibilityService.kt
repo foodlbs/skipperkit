@@ -1,8 +1,6 @@
 package com.skipperkit.service
 
 import android.accessibilityservice.AccessibilityService
-import android.accessibilityservice.GestureDescription
-import android.graphics.Path
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.SystemClock
@@ -51,6 +49,8 @@ class SkipAccessibilityService : AccessibilityService() {
 
     private var inspector: NodeInspector? = null
 
+    private var gestures: GestureDispatcher? = null
+
     private val scopeExceptionHandler = CoroutineExceptionHandler { _, t ->
         Log.e(TAG, "scopeWatcher died", t)
     }
@@ -76,6 +76,7 @@ class SkipAccessibilityService : AccessibilityService() {
             handler = { r -> workerHandler?.post(r) ?: false },
             onDeadPost = { Log.e(TAG, "Worker handler dropped post for $it — worker looper died") },
         )
+        gestures = GestureDispatcher(this)
         if (BuildConfig.DEBUG_NODE_INSPECTOR) {
             inspector = NodeInspector()
         }
@@ -164,7 +165,7 @@ class SkipAccessibilityService : AccessibilityService() {
             }
             is SkipEngine.Result.NeedsGesture -> {
                 Log.i(TAG, "No clickable ancestor for ${result.displayLabel}; tapping via gesture")
-                dispatchTap(result.point)
+                gestures?.tap(result.point)
             }
             is SkipEngine.Result.NoMatch -> maybeRunDiscovery(packageName, view)
             else -> Unit
@@ -251,22 +252,6 @@ class SkipAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun dispatchTap(point: Point) {
-        val path = Path().apply { moveTo(point.x.toFloat(), point.y.toFloat()) }
-        val stroke = GestureDescription.StrokeDescription(path, 0L, TAP_DURATION_MS)
-        val gesture = GestureDescription.Builder().addStroke(stroke).build()
-        val dispatched = dispatchGesture(
-            gesture,
-            object : GestureResultCallback() {
-                override fun onCancelled(g: GestureDescription?) {
-                    Log.w(TAG, "Gesture tap cancelled at (${point.x},${point.y})")
-                }
-            },
-            null,
-        )
-        if (!dispatched) Log.w(TAG, "dispatchGesture rejected at (${point.x},${point.y})")
-    }
-
     override fun onInterrupt() {
         Log.i(TAG, "Service interrupted")
     }
@@ -274,6 +259,7 @@ class SkipAccessibilityService : AccessibilityService() {
     override fun onDestroy() {
         scopeWatcher.cancel()
         ServiceRuntime.setRunning(false)
+        gestures = null
         inspector?.shutdown()
         inspector = null
         worker?.quitSafely()
@@ -286,9 +272,6 @@ class SkipAccessibilityService : AccessibilityService() {
     companion object {
         private const val TAG = "SkipperKit"
         private const val DISCOVERY_TAG = "SkipperKitDiscovery"
-
-        /** A short stroke registers as a single tap. */
-        private const val TAP_DURATION_MS = 50L
 
         /** Discovery is diagnostic; throttle hard so it never loads the hot path. */
         private const val DISCOVERY_INTERVAL_MS = 5000L
