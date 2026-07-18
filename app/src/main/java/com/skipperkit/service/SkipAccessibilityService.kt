@@ -9,7 +9,6 @@ import android.view.accessibility.AccessibilityEvent
 import com.skipperkit.BuildConfig
 import com.skipperkit.config.DefaultConfigs
 import com.skipperkit.discovery.DiscoveredEntry
-import com.skipperkit.discovery.DiscoveryEngine
 import com.skipperkit.discovery.DiscoveryRepository
 import com.skipperkit.matching.NodeView
 import com.skipperkit.matching.Point
@@ -52,6 +51,8 @@ class SkipAccessibilityService : AccessibilityService() {
 
     private var teachScanner: TeachScanner? = null
 
+    private var discoveryCoordinator: DiscoveryCoordinator? = null
+
     private val scopeExceptionHandler = CoroutineExceptionHandler { _, t ->
         Log.e(TAG, "scopeWatcher died", t)
     }
@@ -60,9 +61,6 @@ class SkipAccessibilityService : AccessibilityService() {
     )
 
     @Volatile private var scopedPackages: Set<String> = BASELINE_PACKAGES
-
-    @Volatile
-    private var lastDiscoveryUptimeMs = 0L
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -77,6 +75,7 @@ class SkipAccessibilityService : AccessibilityService() {
         )
         gestures = GestureDispatcher(this)
         teachScanner = TeachScanner(clock = { SystemClock.uptimeMillis() })
+        discoveryCoordinator = DiscoveryCoordinator(clock = { SystemClock.uptimeMillis() })
         if (BuildConfig.DEBUG_NODE_INSPECTOR) {
             inspector = NodeInspector()
         }
@@ -201,16 +200,7 @@ class SkipAccessibilityService : AccessibilityService() {
         val logDiagnostics = BuildConfig.DISCOVERY_ENGINE
         if (!suggest && !logDiagnostics) return
 
-        val now = SystemClock.uptimeMillis()
-        if (now - lastDiscoveryUptimeMs < DISCOVERY_INTERVAL_MS) return
-        lastDiscoveryUptimeMs = now
-
-        val candidates = try {
-            DiscoveryEngine.discover(root)
-        } catch (t: Throwable) {
-            Log.w(DISCOVERY_TAG, "Discovery aborted", t)
-            return
-        }
+        val candidates = discoveryCoordinator?.maybeDiscover(root) ?: return  // null = throttled
         if (candidates.isEmpty()) return
 
         if (logDiagnostics) {
@@ -247,6 +237,7 @@ class SkipAccessibilityService : AccessibilityService() {
         ServiceRuntime.setRunning(false)
         gestures = null
         teachScanner = null
+        discoveryCoordinator = null
         inspector?.shutdown()
         inspector = null
         worker?.quitSafely()
@@ -259,9 +250,6 @@ class SkipAccessibilityService : AccessibilityService() {
     companion object {
         private const val TAG = "SkipperKit"
         private const val DISCOVERY_TAG = "SkipperKitDiscovery"
-
-        /** Discovery is diagnostic; throttle hard so it never loads the hot path. */
-        private const val DISCOVERY_INTERVAL_MS = 5000L
 
         /** The built-in apps; always in scope. User-added apps extend this at runtime.
          *  Derived from DefaultConfigs so adding a bundled app is one edit — but
