@@ -14,7 +14,6 @@ import com.skipperkit.discovery.DiscoveryRepository
 import com.skipperkit.matching.NodeView
 import com.skipperkit.matching.Point
 import com.skipperkit.matching.SkipEngine
-import com.skipperkit.matching.TreeSearch
 import com.skipperkit.settings.SettingsRepository
 import com.skipperkit.settings.TaughtAppsRepository
 import com.skipperkit.teach.TeachCandidate
@@ -51,6 +50,8 @@ class SkipAccessibilityService : AccessibilityService() {
 
     private var gestures: GestureDispatcher? = null
 
+    private var teachScanner: TeachScanner? = null
+
     private val scopeExceptionHandler = CoroutineExceptionHandler { _, t ->
         Log.e(TAG, "scopeWatcher died", t)
     }
@@ -62,8 +63,6 @@ class SkipAccessibilityService : AccessibilityService() {
 
     @Volatile
     private var lastDiscoveryUptimeMs = 0L
-
-    @Volatile private var lastTeachSweepUptimeMs = 0L
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -77,6 +76,7 @@ class SkipAccessibilityService : AccessibilityService() {
             onDeadPost = { Log.e(TAG, "Worker handler dropped post for $it — worker looper died") },
         )
         gestures = GestureDispatcher(this)
+        teachScanner = TeachScanner(clock = { SystemClock.uptimeMillis() })
         if (BuildConfig.DEBUG_NODE_INSPECTOR) {
             inspector = NodeInspector()
         }
@@ -175,11 +175,8 @@ class SkipAccessibilityService : AccessibilityService() {
     /** Teach mode: collect clickable candidates from the armed app. Never clicks. */
     private fun maybeCollectTeachCandidates(packageName: String, root: AccessibilityNodeView) {
         if (!TeachModeRepository.isArmedFor(packageName)) return
-        val now = SystemClock.uptimeMillis()
-        if (now - lastTeachSweepUptimeMs < TEACH_SWEEP_INTERVAL_MS) return
-        lastTeachSweepUptimeMs = now
         try {
-            collectClickable(root) { node ->
+            teachScanner?.maybeCollect(packageName, root) { node ->
                 TeachModeRepository.offer(
                     packageName,
                     TeachCandidate(viewId = node.viewId, text = node.text ?: node.contentDescription),
@@ -188,17 +185,6 @@ class SkipAccessibilityService : AccessibilityService() {
         } catch (t: Throwable) {
             // Tree can invalidate mid-walk; a lost sweep is fine — but never silently.
             Log.w(TAG, "Teach sweep aborted", t)
-        }
-    }
-
-    private fun collectClickable(root: NodeView, action: (NodeView) -> Unit) {
-        TreeSearch.forEach(root) { node ->
-            if (node.isClickable) {
-                val hasId = !node.viewId.isNullOrBlank()
-                val hasText = !node.text.isNullOrBlank()
-                val hasDesc = !node.contentDescription.isNullOrBlank()
-                if (hasId || hasText || hasDesc) action(node)
-            }
         }
     }
 
@@ -260,6 +246,7 @@ class SkipAccessibilityService : AccessibilityService() {
         scopeWatcher.cancel()
         ServiceRuntime.setRunning(false)
         gestures = null
+        teachScanner = null
         inspector?.shutdown()
         inspector = null
         worker?.quitSafely()
@@ -275,9 +262,6 @@ class SkipAccessibilityService : AccessibilityService() {
 
         /** Discovery is diagnostic; throttle hard so it never loads the hot path. */
         private const val DISCOVERY_INTERVAL_MS = 5000L
-
-        /** Teach mode candidate sweep rate; one sweep per second is plenty. */
-        private const val TEACH_SWEEP_INTERVAL_MS = 1000L
 
         /** The built-in apps; always in scope. User-added apps extend this at runtime.
          *  Derived from DefaultConfigs so adding a bundled app is one edit — but
