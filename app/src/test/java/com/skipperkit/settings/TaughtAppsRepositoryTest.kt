@@ -29,6 +29,16 @@ class TaughtAppsRepositoryTest {
         assertEquals(listOf("com.example.custom"), TaughtAppsRepository.currentPackages())
     }
 
+    @Test fun `remove returns false for an unknown package`() {
+        assertFalse(TaughtAppsRepository.remove("com.example.never.taught"))
+    }
+
+    @Test fun `remove returns true when it removed the app`() {
+        TaughtAppsRepository.add(TaughtApp("com.example.custom", "Custom"))
+        assertTrue(TaughtAppsRepository.remove("com.example.custom"))
+        assertTrue(TaughtAppsRepository.taughtApps.value.isEmpty())
+    }
+
     @Test fun `add appends and exposes package names`() {
         TaughtAppsRepository.add(TaughtApp("com.hbo.hbonow", "Max"))
         assertEquals(listOf("com.hbo.hbonow"), TaughtAppsRepository.currentPackages())
