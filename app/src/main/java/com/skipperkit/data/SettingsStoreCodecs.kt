@@ -9,6 +9,11 @@ import org.json.JSONObject
 
 internal object SettingsStoreCodecs {
 
+    private const val ENTRIES_VERSION = 1
+    private const val KEYS_VERSION = 1
+    private const val TAUGHT_APPS_VERSION = 1
+    private const val CUSTOM_BUTTONS_VERSION = 1
+
     fun entriesToJson(entries: List<DiscoveredEntry>): String {
         val arr = JSONArray()
         entries.forEach { e ->
@@ -20,11 +25,15 @@ internal object SettingsStoreCodecs {
                     .put("label", e.label ?: JSONObject.NULL),
             )
         }
-        return arr.toString()
+        return JSONObject().put("version", ENTRIES_VERSION).put("data", arr).toString()
     }
 
     fun parseEntries(json: String): List<DiscoveredEntry> = runCatching {
-        val arr = JSONArray(json)
+        val arr = if (json.trim().startsWith("[")) {
+            JSONArray(json)
+        } else {
+            JSONObject(json).optJSONArray("data") ?: JSONArray()
+        }
         (0 until arr.length()).mapNotNull { i ->
             val o = arr.optJSONObject(i) ?: return@mapNotNull null
             val target = runCatching { SkipTarget.valueOf(o.optString("target")) }.getOrNull()
@@ -39,21 +48,29 @@ internal object SettingsStoreCodecs {
     }.getOrDefault(emptyList())
 
     fun keysToJson(keys: Set<String>): String =
-        JSONArray().apply { keys.forEach { put(it) } }.toString()
+        JSONObject().put("version", KEYS_VERSION).put("data", JSONArray().apply { keys.forEach { put(it) } }).toString()
 
     fun parseKeys(json: String): Set<String> = runCatching {
-        val arr = JSONArray(json)
+        val arr = if (json.trim().startsWith("[")) {
+            JSONArray(json)
+        } else {
+            JSONObject(json).optJSONArray("data") ?: JSONArray()
+        }
         (0 until arr.length()).map { arr.getString(it) }.toSet()
     }.getOrDefault(emptySet())
 
     fun taughtAppsToJson(apps: List<TaughtApp>): String {
         val arr = JSONArray()
         apps.forEach { arr.put(JSONObject().put("packageName", it.packageName).put("displayName", it.displayName)) }
-        return arr.toString()
+        return JSONObject().put("version", TAUGHT_APPS_VERSION).put("data", arr).toString()
     }
 
     fun parseTaughtApps(json: String): List<TaughtApp> = runCatching {
-        val arr = JSONArray(json)
+        val arr = if (json.trim().startsWith("[")) {
+            JSONArray(json)
+        } else {
+            JSONObject(json).optJSONArray("data") ?: JSONArray()
+        }
         (0 until arr.length()).mapNotNull { i ->
             val o = arr.optJSONObject(i) ?: return@mapNotNull null
             val pkg = o.optString("packageName")
@@ -63,10 +80,10 @@ internal object SettingsStoreCodecs {
     }.getOrDefault(emptyList())
 
     fun customButtonsToJson(map: Map<String, List<CustomButton>>): String {
-        val root = JSONObject()
-        map.forEach { (pkg, buttons) ->
+        val buttons = JSONObject()
+        map.forEach { (pkg, btnList) ->
             val arr = JSONArray()
-            buttons.forEach { b ->
+            btnList.forEach { b ->
                 val viewIds = JSONArray()
                 b.viewIds.forEach { viewIds.put(it.take(256)) }
                 val labels = JSONArray()
@@ -80,16 +97,21 @@ internal object SettingsStoreCodecs {
                         .put("enabled", b.enabled),
                 )
             }
-            root.put(pkg, arr)
+            buttons.put(pkg, arr)
         }
-        return root.toString()
+        return JSONObject().put("version", CUSTOM_BUTTONS_VERSION).put("data", buttons).toString()
     }
 
     fun parseCustomButtons(json: String): Map<String, List<CustomButton>> = runCatching {
         val root = JSONObject(json)
+        val payload = if (root.has("version")) {
+            root.optJSONObject("data") ?: JSONObject()
+        } else {
+            root
+        }
         val result = mutableMapOf<String, List<CustomButton>>()
-        root.keys().forEach { pkg ->
-            val arr = root.optJSONArray(pkg) ?: return@forEach
+        payload.keys().forEach { pkg ->
+            val arr = payload.optJSONArray(pkg) ?: return@forEach
             val buttons = (0 until minOf(arr.length(), 50)).mapNotNull { i ->
                 val o = arr.optJSONObject(i) ?: return@mapNotNull null
                 val key = o.optString("key").take(256).ifEmpty { return@mapNotNull null }

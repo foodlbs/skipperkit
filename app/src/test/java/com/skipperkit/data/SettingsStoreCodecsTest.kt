@@ -4,6 +4,7 @@ import com.skipperkit.config.CustomButton
 import com.skipperkit.config.SkipTarget
 import com.skipperkit.discovery.DiscoveredEntry
 import com.skipperkit.settings.TaughtApp
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -33,6 +34,18 @@ class SettingsStoreCodecsTest {
         )
         val parsed = SettingsStoreCodecs.parseCustomButtons(SettingsStoreCodecs.customButtonsToJson(input))
         assertEquals(input, parsed)
+    }
+
+    @Test fun `customButtons reads legacy unversioned format`() {
+        val legacy = """{"com.netflix.mediaclient":[{"key":"k","name":"n","viewIds":["v"],"labels":["l"],"enabled":true}]}"""
+        val parsed = SettingsStoreCodecs.parseCustomButtons(legacy)
+        assertEquals(1, parsed["com.netflix.mediaclient"]?.size)
+        assertEquals("k", parsed["com.netflix.mediaclient"]?.get(0)?.key)
+    }
+
+    @Test fun `customButtons writes version`() {
+        val json = SettingsStoreCodecs.customButtonsToJson(emptyMap())
+        assertEquals(1, JSONObject(json).optInt("version"))
     }
 
     @Test fun `customButtons corrupt input yields empty map`() {
@@ -77,6 +90,17 @@ class SettingsStoreCodecsTest {
         assertEquals(input, SettingsStoreCodecs.parseEntries(SettingsStoreCodecs.entriesToJson(input)))
     }
 
+    @Test fun `entries reads legacy unversioned format`() {
+        val legacy = """[{"packageName":"com.netflix.mediaclient","target":"SKIP_INTRO","viewId":"skipIntroButtonTestTag","label":null}]"""
+        val parsed = SettingsStoreCodecs.parseEntries(legacy)
+        assertEquals(listOf(DiscoveredEntry("com.netflix.mediaclient", SkipTarget.SKIP_INTRO, "skipIntroButtonTestTag", null)), parsed)
+    }
+
+    @Test fun `entries writes version`() {
+        val json = SettingsStoreCodecs.entriesToJson(emptyList())
+        assertEquals(1, JSONObject(json).optInt("version"))
+    }
+
     @Test fun `entries corrupt input yields empty list`() {
         assertEquals(emptyList<DiscoveredEntry>(), SettingsStoreCodecs.parseEntries("{not json"))
     }
@@ -99,6 +123,17 @@ class SettingsStoreCodecsTest {
         assertEquals(emptySet<String>(), SettingsStoreCodecs.parseKeys(SettingsStoreCodecs.keysToJson(emptySet())))
     }
 
+    @Test fun `keys reads legacy unversioned format`() {
+        val legacy = """["com.netflix.mediaclient|SKIP_INTRO|skipIntroButtonTestTag"]"""
+        val parsed = SettingsStoreCodecs.parseKeys(legacy)
+        assertEquals(setOf("com.netflix.mediaclient|SKIP_INTRO|skipIntroButtonTestTag"), parsed)
+    }
+
+    @Test fun `keys writes version`() {
+        val json = SettingsStoreCodecs.keysToJson(emptySet())
+        assertEquals(1, JSONObject(json).optInt("version"))
+    }
+
     @Test fun `keys corrupt input yields empty set`() {
         assertEquals(emptySet<String>(), SettingsStoreCodecs.parseKeys("{not json"))
     }
@@ -115,6 +150,17 @@ class SettingsStoreCodecsTest {
 
     @Test fun `taughtApps round-trip empty list`() {
         assertEquals(emptyList<TaughtApp>(), SettingsStoreCodecs.parseTaughtApps(SettingsStoreCodecs.taughtAppsToJson(emptyList())))
+    }
+
+    @Test fun `taughtApps reads legacy unversioned format`() {
+        val legacy = """[{"packageName":"com.netflix.mediaclient","displayName":"Netflix"}]"""
+        val parsed = SettingsStoreCodecs.parseTaughtApps(legacy)
+        assertEquals(listOf(TaughtApp("com.netflix.mediaclient", "Netflix")), parsed)
+    }
+
+    @Test fun `taughtApps writes version`() {
+        val json = SettingsStoreCodecs.taughtAppsToJson(emptyList())
+        assertEquals(1, JSONObject(json).optInt("version"))
     }
 
     @Test fun `taughtApps corrupt input yields empty list`() {
