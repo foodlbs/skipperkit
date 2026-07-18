@@ -158,11 +158,9 @@ private fun SettingsRoute(onOpenAccessibilitySettings: () -> Unit) {
             onImportApp = { json ->
                 val shared = TaughtAppPort.parse(json)
                 if (shared != null) {
-                    // Built-ins must not become "taught": that would render them
-                    // removable, and removing would wipe their toggles and config.
-                    if (DefaultConfigs.forPackage(shared.app.packageName) == null) {
-                        TaughtAppsRepository.add(shared.app)
-                    }
+                    // add() refuses built-ins itself (they must stay non-removable);
+                    // custom buttons still import for those packages regardless.
+                    TaughtAppsRepository.add(shared.app)
                     DiscoveryRepository.addApproved(shared.entries)
                     shared.customButtons.forEach { CustomButtonsRepository.add(shared.app.packageName, it) }
                 }

@@ -1,6 +1,7 @@
 package com.skipperkit.settings
 
 import com.skipperkit.config.ConfigRepository
+import com.skipperkit.config.DefaultConfigs
 import com.skipperkit.discovery.DiscoveryRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -25,13 +26,19 @@ object TaughtAppsRepository {
 
     fun currentPackages(): List<String> = _taughtApps.value.map { it.packageName }
 
+    /**
+     * Add a user app. Returns false if [app] is a built-in (built-ins can never
+     * become taught apps); returns true if it was added or is already taught.
+     */
     @Synchronized
-    fun add(app: TaughtApp) {
-        if (_taughtApps.value.any { it.packageName == app.packageName }) return
+    fun add(app: TaughtApp): Boolean {
+        if (DefaultConfigs.forPackage(app.packageName) != null) return false
+        if (_taughtApps.value.any { it.packageName == app.packageName }) return true
         _taughtApps.value = _taughtApps.value + app
         ConfigRepository.setTaughtApps(currentPackages())
         SettingsRepository.ensureApp(app.packageName)
         onChanged?.invoke(_taughtApps.value)
+        return true
     }
 
     @Synchronized
