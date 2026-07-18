@@ -25,13 +25,11 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.skipperkit.config.ConfigRepository
 import com.skipperkit.config.DefaultConfigs
-import com.skipperkit.config.SkipTarget
 import com.skipperkit.data.SettingsStore
 import com.skipperkit.discovery.DiscoveryRepository
 import com.skipperkit.service.InstalledAppsProvider
 import com.skipperkit.service.ServiceRuntime
 import com.skipperkit.service.SkipAccessibilityService
-import com.skipperkit.config.CustomButton
 import com.skipperkit.settings.CustomButtonsRepository
 import com.skipperkit.settings.SettingsRepository
 import com.skipperkit.settings.TaughtApp
@@ -47,10 +45,10 @@ import com.skipperkit.ui.settings.SettingsUiState
 import com.skipperkit.ui.settings.SettingsStateMapper
 import com.skipperkit.ui.settings.SkipperKitSettingsScreen
 import com.skipperkit.ui.settings.SkipperKitTheme
-import com.skipperkit.discovery.DiscoveredEntry
 import com.skipperkit.ui.settings.TeachCandidateUi
 import com.skipperkit.ui.settings.TeachKind
 import com.skipperkit.ui.settings.TeachNameDialog
+import com.skipperkit.ui.settings.TeachPickCoordinator
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -201,6 +199,7 @@ private fun SettingsRoute(onOpenAccessibilitySettings: () -> Unit) {
         )
     }
 
+    val teachCoord = remember { TeachPickCoordinator { contribution.offerFor(it) } }
     teachPickKey?.let { key ->
         val candidate = teachCandidates.firstOrNull { it.key == key }
         val armedPkg = teachArmed
@@ -211,33 +210,7 @@ private fun SettingsRoute(onOpenAccessibilitySettings: () -> Unit) {
             TeachNameDialog(
                 candidate = TeachCandidateUi(candidate.key, candidate.viewId, candidate.text),
                 onConfirm = { kind, name ->
-                    when (kind) {
-                        TeachKind.OTHER -> CustomButtonsRepository.add(
-                            armedPkg,
-                            CustomButton(
-                                key = candidate.key,
-                                name = name,
-                                viewIds = listOfNotNull(candidate.viewId),
-                                labels = if (candidate.viewId == null) listOfNotNull(candidate.text) else emptyList(),
-                            ),
-                        )
-                        else -> {
-                            val target = if (kind == TeachKind.SKIP_INTRO) SkipTarget.SKIP_INTRO else SkipTarget.SKIP_RECAP
-                            DiscoveryRepository.addApproved(
-                                listOf(
-                                    DiscoveredEntry(
-                                        packageName = armedPkg,
-                                        target = target,
-                                        viewId = candidate.viewId,
-                                        label = if (candidate.viewId == null) candidate.text else null,
-                                    ),
-                                ),
-                            )
-                            // Taught a shareable skip button — offer to send it upstream.
-                            contribution.offerFor(armedPkg)
-                        }
-                    }
-                    TeachModeRepository.disarm()
+                    teachCoord.handleConfirm(kind, name, candidate, armedPkg)
                     teachPickKey = null
                 },
                 onDismiss = { teachPickKey = null },
