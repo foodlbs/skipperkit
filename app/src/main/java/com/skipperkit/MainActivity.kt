@@ -43,6 +43,7 @@ import com.skipperkit.ui.settings.SettingsScreenCallbacks
 import com.skipperkit.ui.settings.ServiceStatus
 import com.skipperkit.ui.settings.SettingsUiState
 import com.skipperkit.ui.settings.SettingsStateMapper
+import com.skipperkit.ui.settings.shareTaughtApp
 import com.skipperkit.ui.settings.SkipperKitSettingsScreen
 import com.skipperkit.ui.settings.SkipperKitTheme
 import com.skipperkit.ui.settings.TeachCandidateUi
@@ -176,13 +177,7 @@ private fun SettingsRoute(onOpenAccessibilitySettings: () -> Unit) {
             onRemove = TaughtAppsRepository::remove,
             onExport = { pkg ->
                 val app = taughtApps.firstOrNull { it.packageName == pkg } ?: TaughtApp(pkg, DefaultConfigs.displayName(pkg))
-                val json = TaughtAppPort.export(app, DiscoveryRepository.approvedForPackage(pkg), customButtonsMap[pkg] ?: emptyList())
-                val send = Intent(Intent.ACTION_SEND).apply {
-                    type = "text/plain"
-                    putExtra(Intent.EXTRA_SUBJECT, "SkipperKit config: ${app.displayName}")
-                    putExtra(Intent.EXTRA_TEXT, json)
-                }
-                context.startActivity(Intent.createChooser(send, "Share ${app.displayName} config"))
+                shareTaughtApp(context, app, DiscoveryRepository.approvedForPackage(pkg), customButtonsMap[pkg] ?: emptyList())
             },
             onContribute = contribution::contribute,
             onTeach = { pkg -> TeachModeRepository.arm(pkg) },
