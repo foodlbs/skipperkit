@@ -73,6 +73,7 @@ internal fun CustomButtonRow(
     subActive: Boolean,
     onToggle: (Boolean) -> Unit,
     onRemove: () -> Unit,
+    contentDescription: String,
 ) {
     val cs = MaterialTheme.colorScheme
     var showConfirm by remember { mutableStateOf(false) }
@@ -96,7 +97,7 @@ internal fun CustomButtonRow(
             TextButton(onClick = { showConfirm = true }) { Text("Remove") }
         }
         Spacer(Modifier.width(4.dp))
-        SkipperSwitch(checked = button.enabled, enabled = subActive, onCheckedChange = onToggle)
+        SkipperSwitch(checked = button.enabled, enabled = subActive, onCheckedChange = onToggle, contentDescription = contentDescription)
     }
     if (showConfirm) {
         AlertDialog(

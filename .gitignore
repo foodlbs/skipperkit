@@ -38,6 +38,7 @@ captures/
 *.keystore
 keystore.properties
 *.pem
+# config-signing-key.pem must live outside the repo (see SECURITY.md "Signing key hygiene")
 
 # Local planning notes — leaked machine paths into history once; keep untracked
 plans/

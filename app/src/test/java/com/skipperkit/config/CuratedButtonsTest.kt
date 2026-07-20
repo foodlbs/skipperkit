@@ -30,7 +30,7 @@ class CuratedButtonsTest {
 
     @Test
     fun `user override wins over bundled curated by key`() {
-        val merged = ConfigRepository.mergeCustomButtons(
+        val merged = ConfigMerge.mergeCustomButtons(
             bundled = listOf(curated),
             user = listOf(curated.copy(enabled = true)),
         )
@@ -41,19 +41,19 @@ class CuratedButtonsTest {
     @Test
     fun `user-taught extras append after curated`() {
         val taught = CustomButton(key = "a/b", name = "Dismiss nag", viewIds = listOf("a/b"), labels = emptyList())
-        val merged = ConfigRepository.mergeCustomButtons(bundled = listOf(curated), user = listOf(taught))
+        val merged = ConfigMerge.mergeCustomButtons(bundled = listOf(curated), user = listOf(taught))
         assertEquals(listOf(curated.key, "a/b"), merged.map { it.key })
     }
 
     @Test
     fun `no user overrides yields the bundled curated set as-is`() {
-        assertEquals(listOf(curated), ConfigRepository.mergeCustomButtons(listOf(curated), emptyList()))
+        assertEquals(listOf(curated), ConfigMerge.mergeCustomButtons(listOf(curated), emptyList()))
     }
 
     @Test
     fun `user override of a curated key stays in curated position`() {
         val other = CustomButton(key = "other/key", name = "Other", viewIds = listOf("other/key"), labels = emptyList())
-        val merged = ConfigRepository.mergeCustomButtons(
+        val merged = ConfigMerge.mergeCustomButtons(
             bundled = listOf(other, curated),
             user = listOf(curated.copy(enabled = true)),
         )

@@ -1,9 +1,7 @@
 package com.skipperkit.ui.settings
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -19,17 +17,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.outlined.Bolt
-import androidx.compose.material.icons.outlined.GppGood
-import androidx.compose.material.icons.outlined.GppMaybe
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.OpenInNew
-import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -50,10 +40,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -171,6 +162,7 @@ fun SkipperKitSettingsScreen(
                     subtitle = "Notice skip buttons SkipperKit isn't configured for and offer to use them",
                     checked = state.discoverySuggestionsEnabled,
                     onCheckedChange = screenCallbacks.onDiscoveryToggle,
+                    contentDescription = "Suggest new skip buttons when detected",
                 )
             }
         }
@@ -185,6 +177,7 @@ private fun ToggleRowCard(
     subtitle: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
+    contentDescription: String,
 ) {
     val cs = MaterialTheme.colorScheme
     Card(
@@ -201,7 +194,7 @@ private fun ToggleRowCard(
                 Text(subtitle, color = cs.onSurfaceVariant, fontSize = 12.5.sp, lineHeight = 17.sp)
             }
             Spacer(Modifier.width(16.dp))
-            SkipperSwitch(checked = checked, onCheckedChange = onCheckedChange)
+            SkipperSwitch(checked = checked, onCheckedChange = onCheckedChange, contentDescription = contentDescription)
         }
     }
 }
@@ -320,7 +313,7 @@ private fun MasterSwitchCard(
                 )
             }
             Spacer(Modifier.width(16.dp))
-            SkipperSwitch(checked = checked, onCheckedChange = onCheckedChange)
+            SkipperSwitch(checked = checked, onCheckedChange = onCheckedChange, contentDescription = "Enable SkipperKit globally")
         }
     }
 }
@@ -383,11 +376,15 @@ internal fun SkipperSwitch(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     enabled: Boolean = true,
+    contentDescription: String? = null,
 ) {
     Switch(
         checked = checked,
         onCheckedChange = onCheckedChange,
         enabled = enabled,
+        modifier = if (contentDescription != null) {
+            Modifier.semantics { this.contentDescription = contentDescription }
+        } else Modifier,
         thumbContent = if (checked) {
             {
                 Icon(

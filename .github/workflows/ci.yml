@@ -5,6 +5,9 @@ on:
     branches: [ main ]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -13,6 +16,15 @@ jobs:
       # action tag would otherwise run attacker code in CI.
       # actions/checkout@v6
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+
+      - name: Verify gradle-wrapper.jar integrity
+        run: |
+          EXPECTED=7d3a4ac4de1c32b59bc6a4eb8ecb8e612ccd0cf1ae1e99f66902da64df296172
+          ACTUAL=$(sha256sum gradle/wrapper/gradle-wrapper.jar | cut -d' ' -f1)
+          if [ "$EXPECTED" != "$ACTUAL" ]; then
+            echo "gradle-wrapper.jar SHA mismatch: expected $EXPECTED, got $ACTUAL" >&2
+            exit 1
+          fi
 
       - name: Set up JDK 17
         # actions/setup-java@v5
@@ -33,4 +45,4 @@ jobs:
         run: chmod +x ./gradlew
 
       - name: Unit tests, lint, and assemble
-        run: ./gradlew testDebugUnitTest lintDebug assembleDebug --stacktrace
+        run: ./gradlew testDebugUnitTest lintDebug lintRelease assembleDebug assembleRelease --stacktrace

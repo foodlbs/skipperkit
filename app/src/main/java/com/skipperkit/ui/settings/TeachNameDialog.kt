@@ -25,13 +25,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.skipperkit.config.RISKY_BUTTON_REGEX
 
+private val SKIP_INTRO_HINT = Regex("(?i)skip.{0,3}(intro|opening)")
+private val SKIP_RECAP_HINT = Regex("(?i)skip.{0,3}recap")
+
 /* ── Teach name dialog with risky-label guardrail ──────────────────────── */
 
 
 private fun guessKind(text: String?): TeachKind = when {
     text == null -> TeachKind.OTHER
-    Regex("(?i)skip.{0,3}(intro|opening)").containsMatchIn(text) -> TeachKind.SKIP_INTRO
-    Regex("(?i)skip.{0,3}recap").containsMatchIn(text) -> TeachKind.SKIP_RECAP
+    SKIP_INTRO_HINT.containsMatchIn(text) -> TeachKind.SKIP_INTRO
+    SKIP_RECAP_HINT.containsMatchIn(text) -> TeachKind.SKIP_RECAP
     else -> TeachKind.OTHER
 }
 

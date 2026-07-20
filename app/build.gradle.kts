@@ -44,11 +44,15 @@ android {
             // Verbose discovery candidate logging (diagnostic). Suggestions
             // themselves are a user setting and ship in release too.
             buildConfigField("boolean", "DISCOVERY_ENGINE", "true")
+            // Gates the accessibility hot-path perf counters (event rate, worker
+            // queue depth, per-pass Trace). Off in release so nothing ships.
+            buildConfigField("boolean", "PERF_INSTRUMENTATION", "true")
         }
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
             buildConfigField("boolean", "DEBUG_NODE_INSPECTOR", "false")
             buildConfigField("boolean", "DISCOVERY_ENGINE", "false")
+            buildConfigField("boolean", "PERF_INSTRUMENTATION", "false")
             if (keystorePropsFile.exists()) {
                 signingConfig = signingConfigs.getByName("release")
             }
@@ -71,6 +75,12 @@ android {
 
     kotlinOptions {
         jvmTarget = "17"
+    }
+
+    testOptions {
+        unitTests {
+            isReturnDefaultValues = true
+        }
     }
 }
 

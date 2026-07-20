@@ -2,8 +2,7 @@ package com.skipperkit.settings
 
 import com.skipperkit.config.ConfigRepository
 import com.skipperkit.config.CustomButton
-import com.skipperkit.data.customButtonsToJson
-import com.skipperkit.data.parseCustomButtons
+import com.skipperkit.data.SettingsStoreCodecs
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -183,8 +182,8 @@ class CustomButtonsRepositoryTest {
     // ── JSON serialization round-trips (pure, no Android) ────────────────────
 
     @Test fun `round-trip an empty map`() {
-        val json = customButtonsToJson(emptyMap())
-        val parsed = parseCustomButtons(json)
+        val json = SettingsStoreCodecs.customButtonsToJson(emptyMap())
+        val parsed = SettingsStoreCodecs.parseCustomButtons(json)
         assertTrue(parsed.isEmpty())
     }
 
@@ -201,7 +200,7 @@ class CustomButtonsRepositoryTest {
                 )
             ),
         )
-        val parsed = parseCustomButtons(customButtonsToJson(map))
+        val parsed = SettingsStoreCodecs.parseCustomButtons(SettingsStoreCodecs.customButtonsToJson(map))
         assertEquals(1, parsed[pkg]?.size)
         val b = parsed[pkg]!!.single()
         assertEquals(button.key, b.key)
@@ -216,7 +215,7 @@ class CustomButtonsRepositoryTest {
     @Test fun `parseCustomButtons ignores entries missing key or name`() {
         // key missing
         val badJson = """{"com.example":[{"name":"X","viewIds":[],"labels":[],"enabled":true}]}"""
-        val parsed = parseCustomButtons(badJson)
+        val parsed = SettingsStoreCodecs.parseCustomButtons(badJson)
         assertTrue(parsed["com.example"]?.isEmpty() ?: true)
     }
 
@@ -236,12 +235,12 @@ class CustomButtonsRepositoryTest {
             """{"key":"k$it","name":"B$it","viewIds":[],"labels":[],"enabled":true}"""
         }
         val json = """{"$pkg":[$items]}"""
-        val parsed = parseCustomButtons(json)
+        val parsed = SettingsStoreCodecs.parseCustomButtons(json)
         assertEquals(50, parsed[pkg]!!.size)
     }
 
     @Test fun `parseCustomButtons returns empty map on corrupt JSON`() {
-        val result = parseCustomButtons("not valid json {{{{")
+        val result = SettingsStoreCodecs.parseCustomButtons("not valid json {{{{")
         assertTrue(result.isEmpty())
     }
 
@@ -249,7 +248,7 @@ class CustomButtonsRepositoryTest {
         val longString = "x".repeat(300)
         val b = button.copy(key = longString, name = longString, labels = listOf(longString), viewIds = listOf(longString))
         val map = mapOf(pkg to listOf(b))
-        val parsed = parseCustomButtons(customButtonsToJson(map))
+        val parsed = SettingsStoreCodecs.parseCustomButtons(SettingsStoreCodecs.customButtonsToJson(map))
         val result = parsed[pkg]!!.single()
         assertEquals(256, result.key.length)
         assertEquals(256, result.name.length)

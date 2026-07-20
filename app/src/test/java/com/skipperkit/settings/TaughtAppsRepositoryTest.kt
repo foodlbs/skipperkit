@@ -3,6 +3,7 @@ package com.skipperkit.settings
 import com.skipperkit.config.ConfigRepository
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -13,6 +14,29 @@ class TaughtAppsRepositoryTest {
         TaughtAppsRepository.onChanged = null
         TaughtAppsRepository.restore(emptyList())
         SettingsRepository.dropApp("com.hbo.hbonow")
+        SettingsRepository.dropApp("com.example.custom")
+    }
+
+    @Test fun `add rejects a bundled app`() {
+        val ok = TaughtAppsRepository.add(TaughtApp("com.netflix.mediaclient", "Netflix"))
+        assertFalse(ok)
+        assertEquals(0, TaughtAppsRepository.taughtApps.value.size)
+    }
+
+    @Test fun `add returns true for a new custom app`() {
+        val ok = TaughtAppsRepository.add(TaughtApp("com.example.custom", "Custom"))
+        assertTrue(ok)
+        assertEquals(listOf("com.example.custom"), TaughtAppsRepository.currentPackages())
+    }
+
+    @Test fun `remove returns false for an unknown package`() {
+        assertFalse(TaughtAppsRepository.remove("com.example.never.taught"))
+    }
+
+    @Test fun `remove returns true when it removed the app`() {
+        TaughtAppsRepository.add(TaughtApp("com.example.custom", "Custom"))
+        assertTrue(TaughtAppsRepository.remove("com.example.custom"))
+        assertTrue(TaughtAppsRepository.taughtApps.value.isEmpty())
     }
 
     @Test fun `add appends and exposes package names`() {

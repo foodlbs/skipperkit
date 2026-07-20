@@ -90,4 +90,14 @@ class ConfigSignatureTest {
         // remote updates.
         assertTrue(ConfigSignature.isWellFormedPublicKey(ConfigSignature.PUBLIC_KEY_B64))
     }
+
+    @Test
+    fun verify_returnsFalseForGarbageBase64_withoutThrowing() {
+        val result = ConfigSignature.verify(
+            payload = "hello".toByteArray(),
+            signatureB64 = "!!! not base64 !!!",
+            publicKeyB64 = ConfigSignature.PUBLIC_KEY_B64,
+        )
+        assertFalse(result)
+    }
 }

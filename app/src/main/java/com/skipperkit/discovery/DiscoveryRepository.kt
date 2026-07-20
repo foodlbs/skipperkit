@@ -16,15 +16,25 @@ import kotlinx.coroutines.flow.asStateFlow
  */
 object DiscoveryRepository {
 
+    private val stateByKey = LinkedHashMap<String, DiscoveryLifecycle>()
     private val _pending = MutableStateFlow<List<DiscoveredEntry>>(emptyList())
     val pending: StateFlow<List<DiscoveredEntry>> = _pending.asStateFlow()
-
-    private val approvedByKey = LinkedHashMap<String, DiscoveredEntry>()
-    private val dismissedKeys = HashSet<String>()
 
     /** Listener invoked whenever the approved set changes, so it can be persisted. */
     var onApprovedChanged: ((List<DiscoveredEntry>) -> Unit)? = null
     var onDismissedChanged: ((Set<String>) -> Unit)? = null
+
+    private fun recomputePending() {
+        _pending.value = stateByKey.values
+            .filterIsInstance<DiscoveryLifecycle.Pending>()
+            .map { it.entry }
+    }
+
+    private fun approvedEntries(): List<DiscoveredEntry> =
+        stateByKey.values.filterIsInstance<DiscoveryLifecycle.Approved>().map { it.entry }
+
+    private fun dismissedKeys(): Set<String> =
+        stateByKey.filterValues { it is DiscoveryLifecycle.Dismissed }.keys.toSet()
 
     /**
      * A newly observed candidate. Ignored if already approved, dismissed, or
@@ -33,30 +43,35 @@ object DiscoveryRepository {
      */
     @Synchronized
     fun propose(entry: DiscoveredEntry) {
-        val key = entry.key
-        if (approvedByKey.containsKey(key) || dismissedKeys.contains(key)) return
-        if (_pending.value.any { it.key == key }) return
-        _pending.value = _pending.value + entry
+        if (stateByKey.containsKey(entry.key)) return
+        stateByKey[entry.key] = DiscoveryLifecycle.Pending(entry)
+        recomputePending()
     }
 
     @Synchronized
     fun approve(key: String) {
-        val entry = _pending.value.firstOrNull { it.key == key } ?: return
-        _pending.value = _pending.value.filterNot { it.key == key }
-        approvedByKey[key] = entry
-        ConfigRepository.setDiscovered(approvedByKey.values.toList())
-        onApprovedChanged?.invoke(approvedByKey.values.toList())
+        val curr = stateByKey[key] as? DiscoveryLifecycle.Pending ?: return
+        stateByKey[key] = DiscoveryLifecycle.Approved(curr.entry)
+        recomputePending()
+        ConfigRepository.setDiscovered(approvedEntries())
+        onApprovedChanged?.invoke(approvedEntries())
     }
 
     @Synchronized
     fun dismiss(key: String) {
-        _pending.value = _pending.value.filterNot { it.key == key }
-        if (dismissedKeys.add(key)) onDismissedChanged?.invoke(dismissedKeys.toSet())
+        if (stateByKey[key] !is DiscoveryLifecycle.Dismissed) {
+            stateByKey[key] = DiscoveryLifecycle.Dismissed
+            recomputePending()
+            onDismissedChanged?.invoke(dismissedKeys())
+        }
     }
 
     @Synchronized
     fun approvedForPackage(packageName: String): List<DiscoveredEntry> =
-        approvedByKey.values.filter { it.packageName == packageName }
+        stateByKey.values
+            .filterIsInstance<DiscoveryLifecycle.Approved>()
+            .filter { it.entry.packageName == packageName }
+            .map { it.entry }
 
     /**
      * Merge externally shared entries straight into the approved set (the import
@@ -66,32 +81,48 @@ object DiscoveryRepository {
     fun addApproved(entries: List<DiscoveredEntry>) {
         var changed = false
         entries.forEach { e ->
-            if (approvedByKey.put(e.key, e) == null) changed = true
+            if (stateByKey[e.key] !is DiscoveryLifecycle.Approved) {
+                stateByKey[e.key] = DiscoveryLifecycle.Approved(e)
+                changed = true
+            }
         }
         if (!changed) return
-        ConfigRepository.setDiscovered(approvedByKey.values.toList())
-        onApprovedChanged?.invoke(approvedByKey.values.toList())
+        recomputePending()
+        ConfigRepository.setDiscovered(approvedEntries())
+        onApprovedChanged?.invoke(approvedEntries())
     }
 
     @Synchronized
     fun removeForPackage(packageName: String) {
-        _pending.value = _pending.value.filterNot { it.packageName == packageName }
-        val approvedRemoved = approvedByKey.values.removeAll { it.packageName == packageName }
-        val dismissedRemoved = dismissedKeys.removeAll { it.startsWith("$packageName|") }
-        if (approvedRemoved) {
-            ConfigRepository.setDiscovered(approvedByKey.values.toList())
-            onApprovedChanged?.invoke(approvedByKey.values.toList())
+        var approvedRemoved = false
+        var dismissedRemoved = false
+        val toRemove = mutableListOf<String>()
+        for ((key, state) in stateByKey) {
+            when (state) {
+                is DiscoveryLifecycle.Pending ->
+                    if (state.entry.packageName == packageName) toRemove += key
+                is DiscoveryLifecycle.Approved ->
+                    if (state.entry.packageName == packageName) { approvedRemoved = true; toRemove += key }
+                is DiscoveryLifecycle.Dismissed ->
+                    if (key.startsWith("$packageName|")) { dismissedRemoved = true; toRemove += key }
+            }
         }
-        if (dismissedRemoved) onDismissedChanged?.invoke(dismissedKeys.toSet())
+        toRemove.forEach { stateByKey.remove(it) }
+        recomputePending()
+        if (approvedRemoved) {
+            ConfigRepository.setDiscovered(approvedEntries())
+            onApprovedChanged?.invoke(approvedEntries())
+        }
+        if (dismissedRemoved) onDismissedChanged?.invoke(dismissedKeys())
     }
 
     /** Re-hydrate persisted decisions on startup (before wiring listeners). */
     @Synchronized
     fun restore(approved: List<DiscoveredEntry>, dismissed: Set<String>) {
-        approvedByKey.clear()
-        approved.forEach { approvedByKey[it.key] = it }
-        dismissedKeys.clear()
-        dismissedKeys.addAll(dismissed)
-        ConfigRepository.setDiscovered(approvedByKey.values.toList())
+        stateByKey.clear()
+        approved.forEach { stateByKey[it.key] = DiscoveryLifecycle.Approved(it) }
+        dismissed.forEach { stateByKey[it] = DiscoveryLifecycle.Dismissed }
+        recomputePending()
+        ConfigRepository.setDiscovered(approvedEntries())
     }
 }

@@ -25,13 +25,11 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.skipperkit.config.ConfigRepository
 import com.skipperkit.config.DefaultConfigs
-import com.skipperkit.config.SkipTarget
 import com.skipperkit.data.SettingsStore
 import com.skipperkit.discovery.DiscoveryRepository
 import com.skipperkit.service.InstalledAppsProvider
 import com.skipperkit.service.ServiceRuntime
 import com.skipperkit.service.SkipAccessibilityService
-import com.skipperkit.config.CustomButton
 import com.skipperkit.settings.CustomButtonsRepository
 import com.skipperkit.settings.SettingsRepository
 import com.skipperkit.settings.TaughtApp
@@ -45,12 +43,13 @@ import com.skipperkit.ui.settings.SettingsScreenCallbacks
 import com.skipperkit.ui.settings.ServiceStatus
 import com.skipperkit.ui.settings.SettingsUiState
 import com.skipperkit.ui.settings.SettingsStateMapper
+import com.skipperkit.ui.settings.shareTaughtApp
 import com.skipperkit.ui.settings.SkipperKitSettingsScreen
 import com.skipperkit.ui.settings.SkipperKitTheme
-import com.skipperkit.discovery.DiscoveredEntry
 import com.skipperkit.ui.settings.TeachCandidateUi
 import com.skipperkit.ui.settings.TeachKind
 import com.skipperkit.ui.settings.TeachNameDialog
+import com.skipperkit.ui.settings.TeachPickCoordinator
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -158,11 +157,9 @@ private fun SettingsRoute(onOpenAccessibilitySettings: () -> Unit) {
             onImportApp = { json ->
                 val shared = TaughtAppPort.parse(json)
                 if (shared != null) {
-                    // Built-ins must not become "taught": that would render them
-                    // removable, and removing would wipe their toggles and config.
-                    if (DefaultConfigs.forPackage(shared.app.packageName) == null) {
-                        TaughtAppsRepository.add(shared.app)
-                    }
+                    // add() refuses built-ins itself (they must stay non-removable);
+                    // custom buttons still import for those packages regardless.
+                    TaughtAppsRepository.add(shared.app)
                     DiscoveryRepository.addApproved(shared.entries)
                     shared.customButtons.forEach { CustomButtonsRepository.add(shared.app.packageName, it) }
                 }
@@ -180,13 +177,7 @@ private fun SettingsRoute(onOpenAccessibilitySettings: () -> Unit) {
             onRemove = TaughtAppsRepository::remove,
             onExport = { pkg ->
                 val app = taughtApps.firstOrNull { it.packageName == pkg } ?: TaughtApp(pkg, DefaultConfigs.displayName(pkg))
-                val json = TaughtAppPort.export(app, DiscoveryRepository.approvedForPackage(pkg), customButtonsMap[pkg] ?: emptyList())
-                val send = Intent(Intent.ACTION_SEND).apply {
-                    type = "text/plain"
-                    putExtra(Intent.EXTRA_SUBJECT, "SkipperKit config: ${app.displayName}")
-                    putExtra(Intent.EXTRA_TEXT, json)
-                }
-                context.startActivity(Intent.createChooser(send, "Share ${app.displayName} config"))
+                shareTaughtApp(context, app, DiscoveryRepository.approvedForPackage(pkg), customButtonsMap[pkg] ?: emptyList())
             },
             onContribute = contribution::contribute,
             onTeach = { pkg -> TeachModeRepository.arm(pkg) },
@@ -203,6 +194,7 @@ private fun SettingsRoute(onOpenAccessibilitySettings: () -> Unit) {
         )
     }
 
+    val teachCoord = remember { TeachPickCoordinator { contribution.offerFor(it) } }
     teachPickKey?.let { key ->
         val candidate = teachCandidates.firstOrNull { it.key == key }
         val armedPkg = teachArmed
@@ -213,33 +205,7 @@ private fun SettingsRoute(onOpenAccessibilitySettings: () -> Unit) {
             TeachNameDialog(
                 candidate = TeachCandidateUi(candidate.key, candidate.viewId, candidate.text),
                 onConfirm = { kind, name ->
-                    when (kind) {
-                        TeachKind.OTHER -> CustomButtonsRepository.add(
-                            armedPkg,
-                            CustomButton(
-                                key = candidate.key,
-                                name = name,
-                                viewIds = listOfNotNull(candidate.viewId),
-                                labels = if (candidate.viewId == null) listOfNotNull(candidate.text) else emptyList(),
-                            ),
-                        )
-                        else -> {
-                            val target = if (kind == TeachKind.SKIP_INTRO) SkipTarget.SKIP_INTRO else SkipTarget.SKIP_RECAP
-                            DiscoveryRepository.addApproved(
-                                listOf(
-                                    DiscoveredEntry(
-                                        packageName = armedPkg,
-                                        target = target,
-                                        viewId = candidate.viewId,
-                                        label = if (candidate.viewId == null) candidate.text else null,
-                                    ),
-                                ),
-                            )
-                            // Taught a shareable skip button — offer to send it upstream.
-                            contribution.offerFor(armedPkg)
-                        }
-                    }
-                    TeachModeRepository.disarm()
+                    teachCoord.handleConfirm(kind, name, candidate, armedPkg)
                     teachPickKey = null
                 },
                 onDismiss = { teachPickKey = null },
