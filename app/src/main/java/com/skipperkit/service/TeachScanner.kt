@@ -11,6 +11,12 @@ import com.skipperkit.matching.TreeSearch
 internal class TeachScanner(private val clock: () -> Long) {
     private var lastSweepUptimeMs = 0L
 
+    /**
+     * [packageName] is not read: the throttle is global (one sweep at a time
+     * across all apps), matching the single timestamp this replaced. It stays
+     * in the signature for call-site readability and so a future per-package
+     * throttle needs no call-site changes.
+     */
     fun maybeCollect(packageName: String, root: NodeView, onCandidate: (NodeView) -> Unit) {
         val now = clock()
         if (now - lastSweepUptimeMs < THROTTLE_MS) return

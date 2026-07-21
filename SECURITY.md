@@ -61,6 +61,7 @@ encrypted with a strong passphrase held in the macOS Keychain.
 ### One-time relocation
 
 ```bash
+# Run from the repo root — the mv below uses a relative source path.
 mkdir -p ~/.config/skipperkit/signing
 mv config-signing-key.pem ~/.config/skipperkit/signing/config-signing-key.pem
 

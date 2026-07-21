@@ -20,6 +20,21 @@ class TeachScannerTest {
         assertEquals(listOf("one", "two"), hits)
     }
 
+    @Test fun clickableNodeWithNoIdTextOrDesc_isFilteredOut() {
+        var time = 1000L
+        val scanner = TeachScanner(clock = { time })
+        val root = FakeNode(
+            children = listOf(
+                FakeNode(isClickable = true), // clickable but blank: must be skipped
+                FakeNode(text = "   ", isClickable = true), // blank-after-trim: must be skipped
+                FakeNode(viewId = "id/keeper", isClickable = true),
+            ),
+        )
+        val hits = mutableListOf<String?>()
+        scanner.maybeCollect("com.example.app", root, onCandidate = { hits.add(it.viewId) })
+        assertEquals(listOf("id/keeper"), hits)
+    }
+
     @Test fun subsequentSweepWithin1000ms_isThrottled() {
         var time = 1000L
         val scanner = TeachScanner(clock = { time })

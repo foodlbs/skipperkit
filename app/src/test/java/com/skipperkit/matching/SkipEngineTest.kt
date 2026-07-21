@@ -241,4 +241,26 @@ class SkipEngineTest {
         val result = engine.onTree(pkg, root, customConfig)
         assertEquals(SkipEngine.Result.Clicked(SkipTarget.CUSTOM, "CUSTOM \"Dismiss Rating\""), result)
     }
+
+    @Test
+    fun `custom button with no clickable ancestor reports CUSTOM label on the gesture path`() {
+        val customButton = CustomButton(
+            key = "x:id/dismiss",
+            name = "Dismiss Rating",
+            viewIds = listOf("x:id/dismiss"),
+            labels = emptyList(),
+            enabled = true,
+        )
+        val customConfig = config().copy(customButtons = listOf(customButton))
+        // Not clickable anywhere in the chain -> engine falls back to a gesture.
+        val dismissNode = FakeNode(viewId = "x:id/dismiss", center = Point(42, 84))
+        val root = FakeNode(children = listOf(dismissNode))
+        val engine = SkipEngine(clock = { 0L })
+        val result = engine.onTree(pkg, root, customConfig)
+        assertTrue(result is SkipEngine.Result.NeedsGesture)
+        result as SkipEngine.Result.NeedsGesture
+        assertEquals(SkipTarget.CUSTOM, result.target)
+        assertEquals("CUSTOM \"Dismiss Rating\"", result.displayLabel)
+        assertEquals(Point(42, 84), result.point)
+    }
 }

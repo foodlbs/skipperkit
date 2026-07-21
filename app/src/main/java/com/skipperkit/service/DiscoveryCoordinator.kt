@@ -3,8 +3,6 @@ package com.skipperkit.service
 import android.util.Log
 import com.skipperkit.discovery.DiscoveryCandidate
 import com.skipperkit.discovery.DiscoveryEngine
-import com.skipperkit.discovery.HeuristicNextEpisodeClassifier
-import com.skipperkit.discovery.NextEpisodeClassifier
 import com.skipperkit.matching.NodeView
 
 /**
@@ -14,10 +12,7 @@ import com.skipperkit.matching.NodeView
  * A discover() failure is logged here and yields emptyList (caller returns on isEmpty).
  * All gating flags, diagnostic logging, and propose logic stay in the service.
  */
-internal class DiscoveryCoordinator(
-    private val clock: () -> Long,
-    private val classifier: NextEpisodeClassifier = HeuristicNextEpisodeClassifier,
-) {
+internal class DiscoveryCoordinator(private val clock: () -> Long) {
     private var lastRunUptimeMs = 0L
 
     /**
@@ -29,7 +24,7 @@ internal class DiscoveryCoordinator(
         if (now - lastRunUptimeMs < THROTTLE_MS) return null
         lastRunUptimeMs = now
         return try {
-            DiscoveryEngine.discover(root, classifier)
+            DiscoveryEngine.discover(root)
         } catch (t: Throwable) {
             Log.w(TAG, "Discovery aborted", t)
             emptyList()

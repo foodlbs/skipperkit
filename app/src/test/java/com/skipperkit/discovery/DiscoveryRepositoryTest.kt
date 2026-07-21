@@ -118,6 +118,29 @@ class DiscoveryRepositoryTest {
     }
 
     @Test
+    fun `addApproved on a pending key promotes it to approved and clears it from pending`() {
+        val entry = introByViewId("a/b")
+        DiscoveryRepository.propose(entry)
+        assertEquals(1, DiscoveryRepository.pending.value.size)
+
+        DiscoveryRepository.addApproved(listOf(entry))
+
+        assertEquals(listOf(entry), DiscoveryRepository.approvedForPackage(netflix))
+        assertTrue(DiscoveryRepository.pending.value.isEmpty())
+    }
+
+    @Test
+    fun `addApproved on a dismissed key promotes it to approved`() {
+        val entry = introByViewId("a/b")
+        DiscoveryRepository.dismiss(entry.key)
+
+        DiscoveryRepository.addApproved(listOf(entry))
+
+        assertEquals(listOf(entry), DiscoveryRepository.approvedForPackage(netflix))
+        assertTrue(DiscoveryRepository.pending.value.isEmpty())
+    }
+
+    @Test
     fun `addApproved is idempotent and does not re-notify for known keys`() {
         val entry = introByViewId("a/b")
         DiscoveryRepository.addApproved(listOf(entry))
