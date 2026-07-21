@@ -98,8 +98,9 @@ object RemoteConfigParser {
                 CustomButton(
                     key = key,
                     name = name,
-                    viewIds = o.stringList("viewIds").map { it.take(256) },
-                    labels = o.stringList("labels").map { it.take(256) },
+                    // stringList already caps each entry at MAX_MATCHER_STRING.
+                    viewIds = o.stringList("viewIds"),
+                    labels = o.stringList("labels"),
                     enabled = o.optBoolean("enabled", true),
                 ),
             )
